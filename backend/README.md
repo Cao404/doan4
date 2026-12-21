@@ -47,7 +47,7 @@ src/
 ├── app.ts        Cấu hình Express, middleware, route và Swagger
 └── server.ts     Mở cổng và đóng kết nối an toàn
 prisma/
-├── schema.prisma Mô hình 14 bảng, quan hệ, index và unique constraint
+├── schema.prisma Mô hình 15 bảng, quan hệ, index và unique constraint
 ├── migrations/   Lịch sử thay đổi cấu trúc MySQL
 └── seed.ts       Dữ liệu trình diễn
 tests/            Integration test chạy qua HTTP API và MySQL thật

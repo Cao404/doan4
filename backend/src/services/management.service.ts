@@ -10,15 +10,37 @@ const assertPriceWindow=async(input:any,excludeId?:number,client:any=prisma)=>{c
 export const managementService={
   async listResidents(auth:any){return prisma.resident.findMany({where:auth.role==='RESIDENT'?{id:auth.residentId}:{},include:{user:{select:{id:true,email:true,fullName:true,phone:true,role:true,status:true}},apartment:true},orderBy:{id:'desc'}});},
   async getResident(auth:any,id:number){scopeResident(auth,id);const data=await prisma.resident.findUnique({where:{id},include:{user:{select:{id:true,email:true,fullName:true,phone:true,role:true,status:true}},apartment:true,vehicles:true}});if(!data)throw notFound('Cư dân');return data;},
-  async createResident(input:any){if(await prisma.user.findUnique({where:{email:input.email.toLowerCase()}}))throw new AppError(409,'EMAIL_EXISTS','Email đã tồn tại');if(input.phone&&await prisma.user.findUnique({where:{phone:input.phone}}))throw new AppError(409,'PHONE_EXISTS','Số điện thoại đã tồn tại');return prisma.user.create({data:{email:input.email.toLowerCase(),passwordHash:await bcrypt.hash(input.password,12),fullName:input.fullName,phone:input.phone,role:'RESIDENT',resident:{create:{residentCode:code('CD'),apartmentId:input.apartmentId,identityNumber:input.identityNumber,address:input.address}}},select:{id:true,email:true,fullName:true,phone:true,role:true,status:true,createdAt:true,resident:true}});},
+  async createResident(actor:any,input:any){
+    if(await prisma.user.findUnique({where:{email:input.email.toLowerCase()}}))throw new AppError(409,'EMAIL_EXISTS','Email đã tồn tại');
+    if(input.phone&&await prisma.user.findUnique({where:{phone:input.phone}}))throw new AppError(409,'PHONE_EXISTS','Số điện thoại đã tồn tại');
+    if(input.identityNumber&&await prisma.resident.findUnique({where:{identityNumber:input.identityNumber}}))throw new AppError(409,'IDENTITY_EXISTS','Số CCCD/CMND đã tồn tại');
+    if(input.apartmentId){const apartment=await prisma.apartment.findUnique({where:{id:input.apartmentId}});if(!apartment||apartment.status!=='ACTIVE')throw new AppError(409,'APARTMENT_INACTIVE','Căn hộ không hoạt động');}
+    const passwordHash=await bcrypt.hash(input.password,12);
+    return prisma.$transaction(async tx=>{
+      const created=await tx.user.create({data:{email:input.email.toLowerCase(),passwordHash,fullName:input.fullName,phone:input.phone,role:'RESIDENT',resident:{create:{residentCode:code('CD'),apartmentId:input.apartmentId,identityNumber:input.identityNumber,address:input.address}}},select:{id:true,email:true,fullName:true,phone:true,role:true,status:true,createdAt:true,resident:true}});
+      await auditService.record(actor,{action:'RESIDENT_CREATE',entity:'Resident',entityId:created.resident!.id,metadata:{email:created.email,apartmentId:input.apartmentId??null}},tx);
+      return created;
+    },transactionOptions);
+  },
   async updateResident(auth:any,id:number,input:any){
     scopeResident(auth,id);
     const resident=await prisma.resident.findUnique({where:{id}});
     if(!resident)throw notFound('Cư dân');
     if(auth.role==='RESIDENT'&&(input.status!==undefined||input.apartmentId!==undefined))throw new AppError(403,'RESIDENT_ADMIN_FIELDS','Chỉ quản lý được thay đổi căn hộ hoặc trạng thái cư dân');
     if(input.apartmentId){const apartment=await prisma.apartment.findUnique({where:{id:input.apartmentId}});if(!apartment||apartment.status!=='ACTIVE')throw new AppError(409,'APARTMENT_INACTIVE','Căn hộ không hoạt động');}
+    if(input.phone){const dup=await prisma.user.findUnique({where:{phone:input.phone}});if(dup&&dup.id!==resident.userId)throw new AppError(409,'PHONE_EXISTS','Số điện thoại đã tồn tại');}
+    if(input.identityNumber){const dup=await prisma.resident.findUnique({where:{identityNumber:input.identityNumber}});if(dup&&dup.id!==id)throw new AppError(409,'IDENTITY_EXISTS','Số CCCD/CMND đã tồn tại');}
     const {fullName,phone,...residentData}=input;
-    return prisma.resident.update({where:{id},data:{...residentData,user:{update:{...(fullName!==undefined&&{fullName}),...(phone!==undefined&&{phone})}}},include:{user:{select:{id:true,email:true,fullName:true,phone:true,status:true}},apartment:true}});
+    return prisma.$transaction(async tx=>{
+      const updated=await tx.resident.update({where:{id},data:{...residentData,user:{update:{...(fullName!==undefined&&{fullName}),...(phone!==undefined&&{phone})}}},include:{user:{select:{id:true,email:true,fullName:true,phone:true,status:true}},apartment:true}});
+      if(input.status==='INACTIVE'){
+        await tx.refreshToken.updateMany({where:{userId:resident.userId,revokedAt:null},data:{revokedAt:new Date()}});
+      }
+      if(['MANAGER','ADMIN'].includes(auth.role)){
+        await auditService.record(auth,{action:'RESIDENT_UPDATE',entity:'Resident',entityId:id,metadata:{status:input.status,apartmentId:input.apartmentId}},tx);
+      }
+      return updated;
+    },transactionOptions);
   },
   async deleteResident(id:number){const r=await prisma.resident.findUnique({where:{id},include:{vehicles:true}});if(!r)throw notFound('Cư dân');if(r.vehicles.length)throw new AppError(409,'RESIDENT_HAS_VEHICLES','Không thể xóa cư dân đang có xe');return prisma.user.delete({where:{id:r.userId},select:{id:true,email:true,fullName:true}});},
   listApartments:()=>prisma.apartment.findMany({include:{_count:{select:{residents:true}}},orderBy:[{building:'asc'},{apartmentNumber:'asc'}]}),
@@ -60,21 +82,37 @@ export const managementService={
     }
     return tx.parkingPlan.update({where:{id},data:x});
   },transactionOptions);},
-  deletePlan:(id:number)=>prisma.parkingPlan.delete({where:{id}}),
+  async deletePlan(id:number){
+    const plan=await prisma.parkingPlan.findUnique({where:{id},include:{_count:{select:{registrations:true,tickets:true}}}});
+    if(!plan)throw notFound('Gói gửi');
+    if(plan._count.registrations||plan._count.tickets)throw new AppError(409,'PLAN_IN_USE','Không thể xóa gói đã có đăng ký hoặc vé');
+    return prisma.parkingPlan.delete({where:{id}});
+  },
   getPlan:(id:number)=>prisma.parkingPlan.findUniqueOrThrow({where:{id},include:{priceConfigs:true}}),
   listAreas:()=>prisma.parkingArea.findMany({orderBy:{id:'desc'}}),
   createArea:(x:any)=>prisma.parkingArea.create({data:x}),
-  async updateArea(id:number,x:any){return prisma.$transaction(async tx=>{
+  async updateArea(actor:any,id:number,x:any){return prisma.$transaction(async tx=>{
     await lockArea(tx,id);
+    const before=await tx.parkingArea.findUnique({where:{id}});
+    if(!before)throw notFound('Bãi xe');
     if(x.capacity!==undefined){
       const occupied=await occupiedVehicles(tx,id);
       if(x.capacity<occupied)throw new AppError(409,'CAPACITY_BELOW_OCCUPIED','Sức chứa không được nhỏ hơn số xe đang gửi');
       const now=new Date(),intervals=await reservationIntervals(tx,id,now);
       if(x.capacity<peakOccupancy(intervals,now,new Date('9999-12-31')))throw new AppError(409,'CAPACITY_BELOW_RESERVED','Sức chứa không được nhỏ hơn số chỗ đã duyệt hoặc bán vé');
     }
-    return tx.parkingArea.update({where:{id},data:x});
+    const updated=await tx.parkingArea.update({where:{id},data:x});
+    if((x.capacity!==undefined&&x.capacity!==before.capacity)||(x.status!==undefined&&x.status!==before.status)){
+      await auditService.record(actor,{action:'AREA_UPDATE',entity:'ParkingArea',entityId:id,metadata:{before:{capacity:before.capacity,status:before.status},after:{capacity:updated.capacity,status:updated.status}}},tx);
+    }
+    return updated;
   },transactionOptions);},
-  deleteArea:(id:number)=>prisma.parkingArea.delete({where:{id}}),
+  async deleteArea(id:number){
+    const area=await prisma.parkingArea.findUnique({where:{id},include:{_count:{select:{registrations:true,tickets:true,sessions:true}}}});
+    if(!area)throw notFound('Bãi xe');
+    if(area._count.registrations||area._count.tickets||area._count.sessions)throw new AppError(409,'AREA_IN_USE','Không thể xóa bãi xe đã có lịch sử đăng ký, vé hoặc lượt gửi');
+    return prisma.parkingArea.delete({where:{id}});
+  },
   getArea:(id:number)=>prisma.parkingArea.findUniqueOrThrow({where:{id}}),
   listPrices:()=>prisma.priceConfig.findMany({include:{plan:true,area:true},orderBy:{effectiveFrom:'desc'}}),
   getPrice:(id:number)=>prisma.priceConfig.findUniqueOrThrow({where:{id},include:{plan:true,area:true}}),
@@ -98,10 +136,25 @@ export const managementService={
   },transactionOptions);},
   async deletePrice(auth:any,id:number){const row=await prisma.priceConfig.findUnique({where:{id},include:{_count:{select:{registrations:true,tickets:true}}}});if(!row)throw notFound('Bảng giá');if(row._count.registrations||row._count.tickets)throw new AppError(409,'PRICE_IN_USE','Không thể xóa bảng giá đã được sử dụng');const deleted=await prisma.priceConfig.delete({where:{id}});await auditService.bestEffort(auth,{action:'PRICE_DELETE',entity:'PriceConfig',entityId:id});return deleted;},
   listUsers:()=>prisma.user.findMany({select:{id:true,email:true,fullName:true,phone:true,role:true,status:true,createdAt:true},orderBy:{id:'desc'}}),
+  async createUser(actor:any,input:any){
+    const email=input.email.toLowerCase();
+    if(await prisma.user.findUnique({where:{email}}))throw new AppError(409,'EMAIL_EXISTS','Email đã tồn tại');
+    if(input.phone&&await prisma.user.findUnique({where:{phone:input.phone}}))throw new AppError(409,'PHONE_EXISTS','Số điện thoại đã tồn tại');
+    const passwordHash=await bcrypt.hash(input.password,12);
+    return prisma.$transaction(async tx=>{
+      const created=await tx.user.create({
+        data:{email,passwordHash,fullName:input.fullName,phone:input.phone,role:input.role,status:input.status??'ACTIVE'},
+        select:{id:true,email:true,fullName:true,phone:true,role:true,status:true,createdAt:true},
+      });
+      await auditService.record(actor,{action:'ACCOUNT_CREATE',entity:'User',entityId:created.id,metadata:{email:created.email,role:created.role,status:created.status}},tx);
+      return created;
+    },transactionOptions);
+  },
   async updateUser(actor:any,id:number,x:any){return prisma.$transaction(async tx=>{
     // Serialize account-role changes, including competing demotions of the last admins.
     await tx.$queryRawUnsafe('SELECT `id` FROM `User` ORDER BY `id` FOR UPDATE');
     const before=await tx.user.findUnique({where:{id},include:{resident:true}});if(!before)throw notFound('Tài khoản');
+    if(x.phone){const dup=await tx.user.findUnique({where:{phone:x.phone}});if(dup&&dup.id!==id)throw new AppError(409,'PHONE_EXISTS','Số điện thoại đã tồn tại');}
     if(x.role==='RESIDENT'&&!before.resident)throw new AppError(409,'RESIDENT_PROFILE_REQUIRED','Tài khoản chưa có hồ sơ cư dân; hãy tạo hồ sơ cư dân riêng');
     if(before.role==='RESIDENT'&&x.role&&x.role!=='RESIDENT')throw new AppError(409,'RESIDENT_ROLE_IMMUTABLE','Dùng tài khoản nhân viên riêng để giữ quyền sở hữu và lịch sử cư dân');
     if(before.role==='ADMIN'&&before.status==='ACTIVE'&&((x.role&&x.role!=='ADMIN')||(x.status&&x.status!=='ACTIVE'))&&await tx.user.count({where:{role:'ADMIN',status:'ACTIVE'}})<=1)throw new AppError(409,'LAST_ACTIVE_ADMIN','Phải duy trì ít nhất một quản trị viên hoạt động');

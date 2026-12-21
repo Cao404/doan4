@@ -83,6 +83,8 @@ export const ticketService = {
       return { row, updated };
     }, transactionOptions);
     if (status === 'LOCKED') await notificationService.send(result.row.vehicle.resident.userId, result.row.vehicle.residentId, 'TICKET_LOCKED', 'Vé bị khóa', reason ?? 'Vé đã bị khóa');
+    if (status === 'ACTIVE') await notificationService.send(result.row.vehicle.resident.userId, result.row.vehicle.residentId, 'SYSTEM', 'Vé đã được mở khóa', `Vé ${result.row.ticketCode} đã được mở khóa và có thể sử dụng lại.`);
+    if (status === 'CANCELLED') await notificationService.send(result.row.vehicle.resident.userId, result.row.vehicle.residentId, 'SYSTEM', 'Vé tháng đã bị hủy', `Vé ${result.row.ticketCode} đã bị hủy bởi Ban quản lý.`);
     return result.updated;
   },
   async reportLost(auth: any, id: number) {

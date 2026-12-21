@@ -36,5 +36,21 @@ export const violationService = {
     const updated=await tx.violation.update({where:{id},data:input});
     await auditService.record(actor,{action:'VIOLATION_UPDATE',entity:'Violation',entityId:id,metadata:input},tx);return updated;
   },transactionOptions);},
-  async resolve(id:number,actor:any,resolution:string){return prisma.$transaction(async tx=>{const claimed=await tx.violation.updateMany({where:{id,status:'OPEN'},data:{status:'RESOLVED',resolution,resolvedById:actor.userId,resolvedAt:new Date()}});if(claimed.count!==1){if(!await tx.violation.findUnique({where:{id}}))throw notFound('Vi phạm');throw new AppError(409,'VIOLATION_ALREADY_RESOLVED','Biên bản đã được xử lý');}await auditService.record(actor,{action:'VIOLATION_RESOLVE',entity:'Violation',entityId:id,reason:resolution},tx);return tx.violation.findUniqueOrThrow({where:{id}});});}
+  async resolve(id:number,actor:any,resolution:string){
+    const result=await prisma.$transaction(async tx=>{
+      const claimed=await tx.violation.updateMany({where:{id,status:'OPEN'},data:{status:'RESOLVED',resolution,resolvedById:actor.userId,resolvedAt:new Date()}});
+      if(claimed.count!==1){
+        if(!await tx.violation.findUnique({where:{id}}))throw notFound('Vi phạm');
+        throw new AppError(409,'VIOLATION_ALREADY_RESOLVED','Biên bản đã được xử lý');
+      }
+      await auditService.record(actor,{action:'VIOLATION_RESOLVE',entity:'Violation',entityId:id,reason:resolution},tx);
+      return tx.violation.findUniqueOrThrow({where:{id},include:{vehicle:{include:{resident:true}}}});
+    });
+    if(result.vehicle?.resident){
+      await notificationService.send(result.vehicle.resident.userId,result.vehicle.resident.id,'VIOLATION','Biên bản vi phạm đã được xử lý',`Biên bản #${id} đã hoàn tất xử lý: ${resolution}`,`violation-resolved:${id}`);
+    }
+    const {vehicle:_vehicle,...row}=result;
+    void _vehicle;
+    return row;
+  }
 };

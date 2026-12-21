@@ -123,7 +123,9 @@ export const parkingService = {
       const session = await tx.parkingSession.findUniqueOrThrow({ where: { id } });
       const { reason, ...changes } = input;
       const next = { ...session, ...changes }, now = new Date();
-      if ((session.status === 'PARKING') !== (next.status === 'PARKING')) throw new AppError(409, 'SESSION_TRANSITION_FORBIDDEN', 'Không dùng hiệu chỉnh để mở lại hoặc đóng lượt xe; dùng chức năng xác minh ra bãi');
+      const sessionOpen = session.status === 'PARKING' || (session.status === 'ABNORMAL' && session.checkOutAt === null);
+      const nextOpen = next.status === 'PARKING' || (next.status === 'ABNORMAL' && !next.checkOutAt);
+      if (sessionOpen !== nextOpen) throw new AppError(409, 'SESSION_TRANSITION_FORBIDDEN', 'Không dùng hiệu chỉnh để mở lại hoặc đóng lượt xe; dùng chức năng xác minh ra bãi');
       if (next.checkInAt > now || (next.checkOutAt && (next.checkOutAt < next.checkInAt || next.checkOutAt > now))) throw new AppError(422, 'INVALID_SESSION_TIME', 'Giờ ra phải sau giờ vào và không nằm trong tương lai');
       if (next.status === 'PARKING' && (next.checkOutAt || next.checkOutGate)) throw new AppError(422, 'INVALID_SESSION_STATE', 'Xe đang gửi không được có thông tin đã ra bãi');
       if (next.status !== 'PARKING' && (!next.checkOutAt || !next.checkOutGate)) throw new AppError(422, 'INVALID_SESSION_STATE', 'Lượt đã kết thúc phải có giờ ra và cổng ra');

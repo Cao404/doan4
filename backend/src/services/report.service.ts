@@ -1,5 +1,21 @@
 import { prisma } from '../config/database.js';
-import { occupiedVehicles, openSessionWhere } from './business-rules.js';
+import type { VehicleType } from '../generated/prisma/client.js';
+import { openSessionWhere } from './business-rules.js';
+
+export type ReportFilter = {
+  from?: Date;
+  to?: Date;
+  vehicleType?: VehicleType;
+};
+
+const dateRange = (from?: Date, to?: Date) =>
+  from || to
+    ? {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      }
+    : undefined;
+
 export const reportService = {
   async dashboard() {
     const now = new Date(), soon = new Date(Date.now() + 7 * 86400000);
@@ -11,15 +27,68 @@ export const reportService = {
       prisma.parkingSession.findMany({ where: openSessionWhere, select: { vehicleId: true }, distinct: ['vehicleId'] }),
       prisma.payment.aggregate({ _sum: { amount: true }, where: { status: 'PAID' } }),
       prisma.violation.count({ where: { status: 'OPEN' } }),
-      prisma.parkingArea.aggregate({ _sum: { capacity: true } }),
+      prisma.parkingArea.aggregate({ _sum: { capacity: true }, where: { status: 'ACTIVE' } }),
     ]);
     const totalCapacity = capacity._sum.capacity ?? 0;
     return { residents, vehicles, activeTickets, expiredTickets, expiringTickets: expiring, vehiclesParking: parked.length, revenue: revenue._sum.amount ?? 0, openViolations: violations, parkingUsageRate: totalCapacity ? Number((parked.length / totalCapacity * 100).toFixed(2)) : 0 };
   },
-  revenue() { return prisma.payment.groupBy({ by: ['method'], where: { status: 'PAID' }, _sum: { amount: true }, _count: true }); },
-  async parking() {
-    const areas = await prisma.parkingArea.findMany();
-    return Promise.all(areas.map(async area => ({ ...area, _count: { sessions: await occupiedVehicles(prisma, area.id) } })));
+  revenue(filter: ReportFilter = {}) {
+    const paidAt = dateRange(filter.from, filter.to);
+    return prisma.payment.groupBy({
+      by: ['method'],
+      where: {
+        status: 'PAID',
+        ...(paidAt ? { paidAt } : {}),
+        ...(filter.vehicleType ? { registration: { vehicle: { type: filter.vehicleType } } } : {}),
+      },
+      _sum: { amount: true },
+      _count: true,
+    });
   },
-  violations() { return prisma.violation.groupBy({ by: ['type', 'status'], _count: true }); },
+  async parking(filter: ReportFilter = {}) {
+    const areas = await prisma.parkingArea.findMany({ orderBy: { id: 'asc' } });
+    const now = new Date();
+    const checkInAt = dateRange(filter.from, filter.to);
+    const vehicleWhere = filter.vehicleType ? { vehicle: { type: filter.vehicleType } } : {};
+    return Promise.all(
+      areas.map(async (area) => {
+        const [occupied, periodSessions, activeTickets] = await Promise.all([
+          prisma.parkingSession.findMany({
+            where: { areaId: area.id, ...openSessionWhere, ...vehicleWhere },
+            select: { vehicleId: true },
+            distinct: ['vehicleId'],
+          }),
+          prisma.parkingSession.count({
+            where: { areaId: area.id, ...(checkInAt ? { checkInAt } : {}), ...vehicleWhere },
+          }),
+          prisma.parkingTicket.count({
+            where: {
+              areaId: area.id,
+              status: { in: ['ACTIVE', 'PENDING'] },
+              startDate: { lte: now },
+              endDate: { gt: now },
+              ...vehicleWhere,
+            },
+          }),
+        ]);
+        return {
+          ...area,
+          _count: { sessions: occupied.length },
+          periodSessions,
+          activeTickets,
+        };
+      }),
+    );
+  },
+  violations(filter: ReportFilter = {}) {
+    const occurredAt = dateRange(filter.from, filter.to);
+    return prisma.violation.groupBy({
+      by: ['type', 'status'],
+      where: {
+        ...(occurredAt ? { occurredAt } : {}),
+        ...(filter.vehicleType ? { vehicle: { type: filter.vehicleType } } : {}),
+      },
+      _count: true,
+    });
+  },
 };
