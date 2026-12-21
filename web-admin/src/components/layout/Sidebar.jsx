@@ -1,3 +1,75 @@
-import { NavLink } from 'react-router-dom';import { SignOut,X,Buildings } from '@phosphor-icons/react';import { NAV_ITEMS } from '../../constants/navigation';import { useAuth } from '../../hooks/useAuth';
-const GROUPS=[['Tổng quan',['/dashboard']],['Quản lý',['/residents','/apartments','/vehicles','/registrations','/parking-tickets']],['Vận hành',['/parking-areas','/pricing','/parking-sessions','/violations']],['Hệ thống',['/notifications','/reports','/staff']]];
-export default function Sidebar({open,onClose}){const{user,signOut}=useAuth();const items=NAV_ITEMS.filter(item=>!item.adminOnly||user?.role==='ADMIN');return <><button className={`sidebar-scrim ${open?'show':''}`} onClick={onClose} aria-label="Đóng menu"/><aside className={`sidebar ${open?'is-open':''}`}><header className="brand"><div><strong>PARK<span>/OPS</span></strong><small>Apartment parking operations</small></div><button className="sidebar-close" onClick={onClose} aria-label="Đóng menu"><X/></button></header><nav aria-label="Điều hướng chính">{GROUPS.map(([group,paths])=>{const groupItems=items.filter(item=>paths.includes(item.to));return groupItems.length?<section className="nav-group" key={group}><span className="nav-group-label">{group}</span>{groupItems.map(({to,label,icon:Icon})=><NavLink key={to} to={to} onClick={onClose} className={({isActive})=>`nav-item ${isActive?'active':''}`}><Icon size={19} weight="regular"/><span>{label}</span></NavLink>)}</section>:null})}</nav><footer className="sidebar-footer"><span className="building-mark"><Buildings/></span><div><strong>Chung cư An Bình</strong><small>Hệ thống đang vận hành</small></div></footer><div className="sidebar-profile"><span>{user?.fullName?.trim().charAt(0)||'A'}</span><div><strong>{user?.fullName||'Quản trị viên'}</strong><small>{user?.role==='ADMIN'?'Quản trị viên':'Quản lý'}</small></div><button onClick={signOut} aria-label="Đăng xuất"><SignOut/></button></div></aside></>}
+import { NavLink } from 'react-router-dom';
+import { SignOut, X, Buildings } from '@phosphor-icons/react';
+import { NAV_ITEMS } from '../../constants/navigation';
+import { useAuth } from '../../hooks/useAuth';
+
+const GROUPS = [
+  ['Tổng quan', ['/dashboard']],
+  ['Quản lý', ['/residents', '/apartments', '/vehicles', '/registrations', '/parking-tickets']],
+  ['Vận hành', ['/parking-areas', '/pricing', '/parking-sessions', '/violations']],
+  ['Hệ thống', ['/notifications', '/reports', '/staff', '/audit-logs']],
+];
+
+export default function Sidebar({ open, onClose }) {
+  const { user, signOut } = useAuth();
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'ADMIN');
+
+  return (
+    <>
+      <button className={`sidebar-scrim ${open ? 'show' : ''}`} onClick={onClose} aria-label="Đóng menu" />
+      <aside className={`sidebar ${open ? 'is-open' : ''}`}>
+        <header className="brand">
+          <div>
+            <strong>
+              PARK<span>/OPS</span>
+            </strong>
+            <small>Apartment parking operations</small>
+          </div>
+          <button className="sidebar-close" onClick={onClose} aria-label="Đóng menu">
+            <X />
+          </button>
+        </header>
+        <nav aria-label="Điều hướng chính">
+          {GROUPS.map(([group, paths]) => {
+            const groupItems = items.filter((item) => paths.includes(item.to));
+            return groupItems.length ? (
+              <section className="nav-group" key={group}>
+                <span className="nav-group-label">{group}</span>
+                {groupItems.map(({ to, label, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    onClick={onClose}
+                    className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                  >
+                    <Icon size={18} weight="regular" />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
+              </section>
+            ) : null;
+          })}
+        </nav>
+        <footer className="sidebar-footer">
+          <span className="building-mark">
+            <Buildings size={16} weight="duotone" />
+          </span>
+          <div>
+            <strong>Chung cư An Bình</strong>
+            <small>Hệ thống đang vận hành</small>
+          </div>
+        </footer>
+        <div className="sidebar-profile">
+          <span>{user?.fullName?.trim().charAt(0) || 'A'}</span>
+          <div>
+            <strong>{user?.fullName || 'Quản trị viên'}</strong>
+            <small>{user?.role === 'ADMIN' ? 'Quản trị viên' : 'Quản lý'}</small>
+          </div>
+          <button onClick={signOut} aria-label="Đăng xuất">
+            <SignOut />
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}

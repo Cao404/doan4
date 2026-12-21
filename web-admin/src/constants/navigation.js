@@ -1,3 +1,35 @@
-import { Gauge,Users,Buildings,Car,ClipboardText,Ticket,CarProfile as Parking,ClockCounterClockwise,Warning,Bell as Notifications,ChartLineUp,IdentificationCard,CurrencyCircleDollar } from '@phosphor-icons/react';
-export const NAV_ITEMS=[{to:'/dashboard',label:'Tổng quan',icon:Gauge},{to:'/residents',label:'Cư dân',icon:Users},{to:'/apartments',label:'Căn hộ',icon:Buildings},{to:'/vehicles',label:'Phương tiện',icon:Car},{to:'/registrations',label:'Đăng ký gửi xe',icon:ClipboardText},{to:'/parking-tickets',label:'Vé tháng',icon:Ticket},{to:'/parking-areas',label:'Bãi xe',icon:Parking},{to:'/pricing',label:'Bảng giá',icon:CurrencyCircleDollar},{to:'/parking-sessions',label:'Lượt ra vào',icon:ClockCounterClockwise},{to:'/violations',label:'Vi phạm',icon:Warning},{to:'/notifications',label:'Thông báo',icon:Notifications},{to:'/reports',label:'Báo cáo',icon:ChartLineUp},{to:'/staff',label:'Nhân viên',icon:IdentificationCard,adminOnly:true}];
-export const PAGE_META=Object.fromEntries(NAV_ITEMS.map(x=>[x.to,x.label]));
+import {
+  Gauge,
+  Users,
+  Buildings,
+  Car,
+  ClipboardText,
+  Ticket,
+  CarProfile as Parking,
+  ClockCounterClockwise,
+  Warning,
+  Bell as Notifications,
+  ChartLineUp,
+  IdentificationCard,
+  CurrencyCircleDollar,
+  Fingerprint,
+} from '@phosphor-icons/react';
+
+export const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Tổng quan', icon: Gauge },
+  { to: '/residents', label: 'Cư dân', icon: Users },
+  { to: '/apartments', label: 'Căn hộ', icon: Buildings },
+  { to: '/vehicles', label: 'Phương tiện', icon: Car },
+  { to: '/registrations', label: 'Đăng ký gửi xe', icon: ClipboardText },
+  { to: '/parking-tickets', label: 'Vé tháng', icon: Ticket },
+  { to: '/parking-areas', label: 'Bãi xe', icon: Parking },
+  { to: '/pricing', label: 'Bảng giá', icon: CurrencyCircleDollar },
+  { to: '/parking-sessions', label: 'Lượt ra vào', icon: ClockCounterClockwise },
+  { to: '/violations', label: 'Vi phạm', icon: Warning },
+  { to: '/notifications', label: 'Thông báo', icon: Notifications },
+  { to: '/reports', label: 'Báo cáo', icon: ChartLineUp },
+  { to: '/staff', label: 'Nhân viên', icon: IdentificationCard, adminOnly: true },
+  { to: '/audit-logs', label: 'Nhật ký kiểm toán', icon: Fingerprint, adminOnly: true },
+];
+
+export const PAGE_META = Object.fromEntries(NAV_ITEMS.map((x) => [x.to, x.label]));

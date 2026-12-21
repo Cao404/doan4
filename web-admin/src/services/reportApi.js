@@ -1,2 +1,6 @@
 import http,{dataOf} from './httpClient';
-export const getDashboard=()=>http.get('/reports/dashboard').then(dataOf);export const getRevenue=()=>http.get('/reports/revenue').then(dataOf);export const getParking=()=>http.get('/reports/parking').then(dataOf);export const getViolationReport=()=>http.get('/reports/violations').then(dataOf);
+const clean=(params={})=>Object.fromEntries(Object.entries(params).filter(([,v])=>v!==''&&v!==undefined&&v!==null));
+export const getDashboard=()=>http.get('/reports/dashboard').then(dataOf);
+export const getRevenue=(params)=>http.get('/reports/revenue',{params:clean(params)}).then(dataOf);
+export const getParking=(params)=>http.get('/reports/parking',{params:clean(params)}).then(dataOf);
+export const getViolationReport=(params)=>http.get('/reports/violations',{params:clean(params)}).then(dataOf);

@@ -1,2 +1,194 @@
-import { useMemo,useState } from 'react';import { PencilSimple,Info } from '@phosphor-icons/react';import PageHeader from '../../components/common/PageHeader';import Toolbar from '../../components/common/Toolbar';import DataTable from '../../components/common/DataTable';import StatusBadge from '../../components/common/StatusBadge';import FormDialog from '../../components/common/FormDialog';import { useResource } from '../../hooks/useResource';import { getUsers,updateUser } from '../../services/staffApi';import { useToast } from '../../context/ToastContext';import { formatDate } from '../../utils/formatDate';
-const fields=[{key:'fullName',label:'Họ và tên',required:true},{key:'role',label:'Vai trò',type:'select',options:[{value:'ADMIN',label:'Quản trị viên'},{value:'MANAGER',label:'Quản lý'},{value:'GUARD',label:'Bảo vệ'},{value:'RESIDENT',label:'Cư dân'}]},{key:'status',label:'Trạng thái',type:'select',options:[{value:'ACTIVE',label:'Hoạt động'},{value:'INACTIVE',label:'Ngừng hoạt động'},{value:'LOCKED',label:'Bị khóa'}]}];export default function Staff(){const{items,loading,error,refresh}=useResource(getUsers);const toast=useToast();const[query,setQuery]=useState('');const[selected,setSelected]=useState(null);const[values,setValues]=useState({});const[busy,setBusy]=useState(false);const filtered=useMemo(()=>items.filter(x=>`${x.fullName} ${x.email} ${x.role}`.toLowerCase().includes(query.toLowerCase())),[items,query]);const edit=row=>{setSelected(row);setValues({fullName:row.fullName,role:row.role,status:row.status});};const save=async e=>{e.preventDefault();setBusy(true);try{await updateUser(selected.id,values);toast.success('Đã cập nhật tài khoản và phân quyền.');setSelected(null);await refresh();}catch(err){toast.error(err.message);}finally{setBusy(false);}};const columns=[{key:'name',label:'Nhân sự',render:r=><div className="cell-main"><strong>{r.fullName}</strong><small>{r.email}</small></div>},{key:'phone',label:'Điện thoại',render:r=>r.phone||'-'},{key:'role',label:'Vai trò',render:r=><StatusBadge status={r.role}/>},{key:'status',label:'Trạng thái',render:r=><StatusBadge status={r.status}/>},{key:'date',label:'Ngày tạo',render:r=>formatDate(r.createdAt)},{key:'actions',label:'',render:r=><div className="row-actions"><button onClick={()=>edit(r)}><PencilSimple/></button></div>}];return <div className="page-stack"><PageHeader title="Nhân viên & tài khoản" description="Chỉ ADMIN được thay đổi vai trò và trạng thái tài khoản."/><div className="capability-note"><Info/><span>Backend chưa có API tạo trực tiếp tài khoản nhân viên. Trang này chỉ sửa, khóa và phân quyền tài khoản đã tồn tại.</span></div><Toolbar query={query} onQuery={setQuery} placeholder="Tìm tên, email hoặc vai trò"/>{error&&<div className="error-banner">{error}</div>}<section className="data-panel"><header><h2>Danh sách tài khoản</h2><span>{filtered.length} tài khoản</span></header><DataTable columns={columns} data={filtered} loading={loading}/></section><FormDialog open={Boolean(selected)} title="Cập nhật tài khoản" fields={fields.filter(f=>f.key!=='role'||selected?.role!=='RESIDENT').map(f=>f.key==='role'?{...f,options:f.options.filter(o=>o.value!=='RESIDENT')}:f)} values={values} setValues={setValues} onSubmit={save} onClose={()=>setSelected(null)} busy={busy}/></div>}
+import { useMemo, useState } from 'react';
+import { Button } from '@fluentui/react-components';
+import { PencilSimple, Plus } from '@phosphor-icons/react';
+import PageHeader from '../../components/common/PageHeader';
+import Toolbar from '../../components/common/Toolbar';
+import DataTable from '../../components/common/DataTable';
+import StatusBadge from '../../components/common/StatusBadge';
+import FormDialog from '../../components/common/FormDialog';
+import { useResource } from '../../hooks/useResource';
+import { createUser, getUsers, updateUser } from '../../services/staffApi';
+import { useToast } from '../../context/ToastContext';
+import { formatDate } from '../../utils/formatDate';
+
+const STAFF_ROLE_OPTIONS = [
+  { value: 'GUARD', label: 'Bảo vệ' },
+  { value: 'MANAGER', label: 'Quản lý' },
+  { value: 'ADMIN', label: 'Quản trị viên' },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'ACTIVE', label: 'Hoạt động' },
+  { value: 'INACTIVE', label: 'Ngừng hoạt động' },
+  { value: 'LOCKED', label: 'Bị khóa' },
+];
+
+const createFields = [
+  { key: 'fullName', label: 'Họ và tên', required: true },
+  { key: 'email', label: 'Email đăng nhập', type: 'email', required: true },
+  { key: 'password', label: 'Mật khẩu khởi tạo (≥ 8 ký tự)', type: 'password', required: true },
+  { key: 'phone', label: 'Số điện thoại' },
+  { key: 'role', label: 'Vai trò nhân sự', type: 'select', required: true, options: STAFF_ROLE_OPTIONS },
+  { key: 'status', label: 'Trạng thái', type: 'select', required: true, options: STATUS_OPTIONS },
+];
+
+const editFields = [
+  { key: 'fullName', label: 'Họ và tên', required: true },
+  { key: 'phone', label: 'Số điện thoại' },
+  { key: 'role', label: 'Vai trò', type: 'select', options: STAFF_ROLE_OPTIONS },
+  { key: 'status', label: 'Trạng thái', type: 'select', options: STATUS_OPTIONS },
+];
+
+export default function Staff() {
+  const { items, loading, error, refresh } = useResource(getUsers);
+  const toast = useToast();
+  const [query, setQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [dialogMode, setDialogMode] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [values, setValues] = useState({});
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const filtered = useMemo(
+    () =>
+      items.filter(
+        (x) =>
+          (!roleFilter || x.role === roleFilter) &&
+          `${x.fullName} ${x.email} ${x.phone || ''} ${x.role}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [items, query, roleFilter],
+  );
+
+  const openCreate = () => {
+    setSelected(null);
+    setFormError('');
+    setValues({ fullName: '', email: '', password: '', phone: '', role: 'GUARD', status: 'ACTIVE' });
+    setDialogMode('create');
+  };
+
+  const openEdit = (row) => {
+    setSelected(row);
+    setFormError('');
+    setValues({ fullName: row.fullName, phone: row.phone || '', role: row.role, status: row.status });
+    setDialogMode('edit');
+  };
+
+  const closeDialog = () => {
+    setDialogMode(null);
+    setSelected(null);
+    setFormError('');
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setFormError('');
+    try {
+      if (dialogMode === 'create') {
+        await createUser({
+          fullName: values.fullName.trim(),
+          email: values.email.trim(),
+          password: values.password,
+          ...(values.phone?.trim() ? { phone: values.phone.trim() } : {}),
+          role: values.role,
+          status: values.status,
+        });
+        toast.success('Đã tạo tài khoản nhân viên mới.');
+      } else {
+        const payload = {
+          fullName: values.fullName.trim(),
+          phone: values.phone?.trim() ? values.phone.trim() : null,
+          status: values.status,
+          ...(selected?.role !== 'RESIDENT' ? { role: values.role } : {}),
+        };
+        await updateUser(selected.id, payload);
+        toast.success('Đã cập nhật tài khoản và phân quyền.');
+      }
+      closeDialog();
+      await refresh();
+    } catch (err) {
+      setFormError(err.message);
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const columns = [
+    {
+      key: 'name',
+      label: 'Nhân sự',
+      render: (r) => (
+        <div className="cell-main">
+          <strong>{r.fullName}</strong>
+          <small>{r.email}</small>
+        </div>
+      ),
+    },
+    { key: 'phone', label: 'Điện thoại', render: (r) => r.phone || '-' },
+    { key: 'role', label: 'Vai trò', render: (r) => <StatusBadge status={r.role} /> },
+    { key: 'status', label: 'Trạng thái', render: (r) => <StatusBadge status={r.status} /> },
+    { key: 'date', label: 'Ngày tạo', render: (r) => formatDate(r.createdAt) },
+    {
+      key: 'actions',
+      label: '',
+      render: (r) => (
+        <div className="row-actions">
+          <button onClick={() => openEdit(r)} aria-label="Sửa tài khoản">
+            <PencilSimple />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="page-stack">
+      <PageHeader
+        title="Nhân viên & tài khoản"
+        description="Tạo tài khoản nhân sự vận hành (Bảo vệ, Quản lý, Quản trị viên) và phân quyền. Hệ thống luôn bảo toàn ít nhất 1 ADMIN hoạt động."
+        actions={
+          <Button appearance="primary" icon={<Plus />} onClick={openCreate}>
+            Tạo nhân viên
+          </Button>
+        }
+      />
+      <Toolbar query={query} onQuery={setQuery} placeholder="Tìm tên, email, SĐT hoặc vai trò">
+        <select aria-label="Lọc theo vai trò" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="">Tất cả vai trò</option>
+          <option value="ADMIN">Quản trị viên</option>
+          <option value="MANAGER">Quản lý</option>
+          <option value="GUARD">Bảo vệ</option>
+          <option value="RESIDENT">Cư dân</option>
+        </select>
+      </Toolbar>
+      {error && <div className="error-banner">{error}</div>}
+      <section className="bezel-shell">
+        <div className="bezel-core data-panel">
+          <header>
+            <h2>Danh sách tài khoản</h2>
+            <span>{filtered.length} tài khoản</span>
+          </header>
+          <DataTable columns={columns} data={filtered} loading={loading} />
+        </div>
+      </section>
+      <FormDialog
+        open={Boolean(dialogMode)}
+        title={dialogMode === 'create' ? 'Tạo tài khoản nhân viên' : 'Cập nhật tài khoản'}
+        submitLabel={dialogMode === 'create' ? 'Tạo nhân viên' : 'Lưu thay đổi'}
+        fields={
+          dialogMode === 'create'
+            ? createFields
+            : editFields.filter((f) => f.key !== 'role' || selected?.role !== 'RESIDENT')
+        }
+        values={values}
+        setValues={setValues}
+        onSubmit={save}
+        onClose={closeDialog}
+        busy={busy}
+        error={formError}
+      />
+    </div>
+  );
+}
