@@ -8,7 +8,7 @@ import { processTicketExpiry } from '../src/jobs/expiry.job.js';
 let resident = '', manager = '', guard = '', admin = '', residentId = 0, planId = 0, seq = 0;
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const unique = () => `RW-${Date.now()}-${++seq}`;
-const api = (method: 'get' | 'post' | 'patch', path: string, token: string, body?: any) => request(app)[method](`/api/v1${path}`).set(auth(token)).send(body);
+const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string, body?: any) => request(app)[method](`/api/v1${path}`).set(auth(token)).send(body);
 async function fixture(capacity = 10, customPlanId?: number, future?: Date) {
   const area = await prisma.parkingArea.create({ data: { code: unique(), name: 'Bãi audit thực tế', location: 'B1', capacity } });
   const vehicle = await prisma.vehicle.create({ data: { residentId, licensePlate: unique(), normalizedPlate: unique(), type: 'MOTORBIKE' } });
@@ -290,5 +290,123 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
     expect((await api('post', `/tickets/${paid.ticket.id}/report-lost`, resident)).status).toBe(200);
     expect((await api('patch', `/tickets/${paid.ticket.id}/lock`, manager, { reason: 'Đang xác minh tranh chấp chủ xe' })).status).toBe(200);
     expect((await api('post', `/tickets/${paid.ticket.id}/regenerate-qr`, resident)).body.errorCode).toBe('NOT_REPORTED_LOST');
+  });
+  it('Refresh token bị từ chối khi hồ sơ cư dân ngừng hoạt động', async () => {
+    const logged = await api('post', '/auth/login', '', { email: 'resident3@parking.local', password: 'Parking@123' });
+    expect(logged.status).toBe(200);
+    const rId = logged.body.data.user.resident.id;
+    try {
+      await prisma.resident.update({ where: { id: rId }, data: { status: 'INACTIVE' } });
+      expect((await api('post', '/auth/refresh', '', { refreshToken: logged.body.data.refreshToken })).status).toBe(401);
+    } finally {
+      await prisma.resident.update({ where: { id: rId }, data: { status: 'ACTIVE' } });
+    }
+  });
+  it('Hiệu chỉnh không được lén đóng lượt ABNORMAL cũ thiếu giờ ra; báo cáo tỷ lệ lấp đầy bỏ qua bãi ngừng hoạt động', async () => {
+    const f = await fixture(1), paid = await issue(f);
+    const entered = await api('post', '/parking/check-in', guard, { qrToken: paid.ticket.qrToken, gate: 'A1' });
+    await prisma.parkingSession.update({ where: { id: entered.body.data.id }, data: { status: 'ABNORMAL', openVehicleKey: null, abnormalReason: 'Cron cũ' } });
+    expect((await api('patch', `/parking/sessions/${entered.body.data.id}/correct`, manager, { checkOutAt: new Date().toISOString(), checkOutGate: 'A2', reason: 'Thử đóng lén' })).body.errorCode).toBe('SESSION_TRANSITION_FORBIDDEN');
+    await api('post', `/parking/sessions/${entered.body.data.id}/manual-checkout`, manager, { gate: 'A2', reason: 'Xác minh đúng quy trình' });
+    const inactiveArea = await prisma.parkingArea.create({ data: { code: unique(), name: 'Bãi đóng cửa', location: 'B3', capacity: 5000, status: 'INACTIVE' } });
+    const before = await api('get', '/reports/dashboard', manager);
+    await prisma.parkingArea.delete({ where: { id: inactiveArea.id } });
+    const after = await api('get', '/reports/dashboard', manager);
+    expect(before.body.data.parkingUsageRate).toBe(after.body.data.parkingUsageRate);
+  });
+  it('Chuẩn hóa và tra cứu đúng biển số xe máy Việt Nam có chữ kèm số (VD: 29B1-11111)', async () => {
+    const lookup = await api('get', `/parking/vehicles/lookup?licensePlate=${encodeURIComponent('29b1 11111')}`, guard);
+    expect(lookup.status).toBe(200);
+    expect(lookup.body.data.licensePlate).toBe('29B1-11111');
+  });
+  it('ADMIN tạo nhân viên mới (GUARD/MANAGER), chặn RESIDENT/trùng email, chặn MANAGER và lưu audit', async () => {
+    const email = `guard.${unique().toLowerCase()}@parking.local`;
+    expect((await api('post', '/users', manager, { email, password: 'Parking@123', fullName: 'Bảo vệ mới', role: 'GUARD' })).status).toBe(403);
+    expect((await api('post', '/users', admin, { email, password: 'Parking@123', fullName: 'Sai vai trò', role: 'RESIDENT' })).status).toBe(422);
+    const created = await api('post', '/users', admin, { email, password: 'Parking@123', fullName: 'Nguyễn Văn Ca Trực', phone: `098${String(Date.now()).slice(-7)}`, role: 'GUARD' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body.data.role).toBe('GUARD');
+    expect((await api('post', '/users', admin, { email, password: 'Parking@123', fullName: 'Trùng email', role: 'GUARD' })).body.errorCode).toBe('EMAIL_EXISTS');
+    const loginNew = await api('post', '/auth/login', '', { email, password: 'Parking@123' });
+    expect(loginNew.status).toBe(200);
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'ACCOUNT_CREATE', entity: 'User', entityId: String(created.body.data.id) } });
+    expect(audit).not.toBeNull();
+  });
+  it('Báo cáo hỗ trợ lọc theo khoảng ngày (from/to) và loại xe (vehicleType), chặn ngày ngược', async () => {
+    expect((await api('get', '/reports/revenue?from=2027-05-10&to=2027-05-01', manager)).status).toBe(422);
+    const f = await fixture(2), paid = await issue(f);
+    await api('post', '/parking/check-in', guard, { qrToken: paid.ticket.qrToken, gate: 'R1' });
+    await api('post', '/violations', guard, { vehicleId: f.vehicle.id, ticketId: paid.ticket.id, type: 'OTHER', description: 'Đỗ sát lối đi PCCC', fineAmount: 100000 });
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const revMotor = await api('get', `/reports/revenue?from=${today}&to=${today}&vehicleType=MOTORBIKE`, manager);
+    expect(revMotor.status).toBe(200);
+    expect(revMotor.body.data.reduce((s: number, x: any) => s + Number(x._sum.amount || 0), 0)).toBeGreaterThanOrEqual(Number(paid.payment.amount));
+    const revFuture = await api('get', '/reports/revenue?from=2099-01-01&to=2099-01-31', manager);
+    expect(revFuture.status).toBe(200);
+    expect(revFuture.body.data).toEqual([]);
+    const park = await api('get', `/reports/parking?from=${today}&to=${today}&vehicleType=MOTORBIKE`, manager);
+    expect(park.status).toBe(200);
+    const row = park.body.data.find((a: any) => a.id === f.area.id);
+    expect(row._count.sessions).toBe(1);
+    expect(row.periodSessions).toBeGreaterThanOrEqual(1);
+    expect(row.activeTickets).toBeGreaterThanOrEqual(1);
+    const vio = await api('get', `/reports/violations?from=${today}&to=${today}&vehicleType=MOTORBIKE`, manager);
+    expect(vio.status).toBe(200);
+    expect(vio.body.data.reduce((s: number, x: any) => s + x._count, 0)).toBeGreaterThanOrEqual(1);
+  });
+  it('BQL phát thông báo vận hành theo bãi/bảo vệ/cư dân và lưu vết kiểm toán', async () => {
+    const f = await fixture(2);
+    await issue(f);
+    expect((await api('post', '/notifications/broadcast', resident, { audience: 'ALL_RESIDENTS', title: 'Cư dân thử phát', message: 'Không có quyền phát thông báo' })).status).toBe(403);
+    const sentArea = await api('post', '/notifications/broadcast', manager, { audience: 'AREA_RESIDENTS', areaId: f.area.id, title: 'Bảo trì hệ thống đèn hầm', message: 'Khu vực hầm bảo trì lúc 14h00 hôm nay.' });
+    expect(sentArea.status, JSON.stringify(sentArea.body)).toBe(201);
+    expect(sentArea.body.data.sentCount).toBe(1);
+    const residentNotifs = await api('get', '/notifications', resident);
+    expect(residentNotifs.body.data.some((n: any) => n.title === 'Bảo trì hệ thống đèn hầm')).toBe(true);
+    const sentGuards = await api('post', '/notifications/broadcast', admin, { audience: 'ALL_GUARDS', title: 'Lưu ý trực ca tối', message: 'Kiểm tra kỹ biển số xe máy trước khi mở barrier.' });
+    expect(sentGuards.status).toBe(201);
+    expect(sentGuards.body.data.sentCount).toBeGreaterThanOrEqual(1);
+    const guardNotifs = await api('get', '/notifications', guard);
+    expect(guardNotifs.body.data.some((n: any) => n.title === 'Lưu ý trực ca tối')).toBe(true);
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'NOTIFICATION_BROADCAST', reason: 'Lưu ý trực ca tối' } });
+    expect(audit).not.toBeNull();
+  });
+  it('Gửi đủ thông báo thanh toán, mở khóa vé, xử lý vi phạm và hoàn tiền cho cư dân', async () => {
+    const f = await fixture(2), paid = await issue(f);
+    await api('patch', `/tickets/${paid.ticket.id}/lock`, manager, { reason: 'Tạm khóa đối chiếu' });
+    await api('patch', `/tickets/${paid.ticket.id}/unlock`, manager);
+    const vio = await api('post', '/violations', guard, { vehicleId: f.vehicle.id, ticketId: paid.ticket.id, type: 'OTHER', description: 'Đỗ lệch vạch' });
+    await api('patch', `/violations/${vio.body.data.id}/resolve`, manager, { resolution: 'Cư dân đã di chuyển đúng vị trí' });
+    await api('patch', `/payments/${paid.payment.id}/status`, manager, { status: 'REFUNDED' });
+    const notifs = await api('get', '/notifications', resident);
+    const titles = notifs.body.data.map((n: any) => n.title);
+    expect(titles).toContain('Đã xác nhận thanh toán & phát hành vé');
+    expect(titles).toContain('Vé đã được mở khóa');
+    expect(titles).toContain('Biên bản vi phạm đã được xử lý');
+    expect(titles).toContain('Đã hoàn tiền & thu hồi vé tháng');
+  });
+  it('Ngừng hoạt động cư dân thu hồi refresh token; xóa trống SĐT/CCCD không đụng unique; chặn xóa gói/bãi đã dùng', async () => {
+    const f = await fixture(2);
+    await issue(f);
+    expect((await api('delete', `/areas/${f.area.id}`, manager)).body.errorCode).toBe('AREA_IN_USE');
+    expect((await api('delete', `/plans/${planId}`, manager)).body.errorCode).toBe('PLAN_IN_USE');
+    const createdIds: number[] = [];
+    for (let i = 0; i < 2; i++) {
+      const email = `empty.${unique().toLowerCase()}@example.com`;
+      const r = await api('post', '/residents', manager, { email, password: 'Parking@123', fullName: `Cư dân rỗng ${i}`, phone: `097${String(Date.now() + i).slice(-7)}`, identityNumber: `001099${String(Date.now() + i).slice(-6)}` });
+      expect(r.status).toBe(201);
+      createdIds.push(r.body.data.resident.id);
+      const cleared = await api('patch', `/residents/${r.body.data.resident.id}`, manager, { phone: '', identityNumber: '' });
+      expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+      expect(cleared.body.data.user.phone).toBeNull();
+      expect(cleared.body.data.identityNumber).toBeNull();
+    }
+    const emailLock = `lock.${unique().toLowerCase()}@example.com`;
+    const created = await api('post', '/residents', manager, { email: emailLock, password: 'Parking@123', fullName: 'Cư dân sắp chuyển đi' });
+    const logged = await api('post', '/auth/login', '', { email: emailLock, password: 'Parking@123' });
+    expect((await api('patch', `/residents/${created.body.data.resident.id}`, manager, { status: 'INACTIVE' })).status).toBe(200);
+    const activeRefresh = await prisma.refreshToken.count({ where: { userId: created.body.data.id, revokedAt: null } });
+    expect(activeRefresh).toBe(0);
+    expect((await api('post', '/auth/refresh', '', { refreshToken: logged.body.data.refreshToken })).status).toBe(401);
   });
 });

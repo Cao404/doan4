@@ -10,12 +10,13 @@ const login = (email) => call('/auth/login', null, { method: 'POST', body: JSON.
 
 const resident = await login('resident1@parking.local');
 if (resident.user.role !== 'RESIDENT') throw new Error('Sai role cư dân');
-const residentPaths = ['/auth/me', `/residents/${resident.user.resident.id}`, '/vehicles', '/plans', '/areas', '/registrations', '/payments', '/tickets', '/parking/sessions', '/notifications'];
+const residentPaths = ['/auth/me', `/residents/${resident.user.resident.id}`, '/vehicles', '/plans', '/areas', '/registrations', '/payments', '/tickets', '/parking/sessions', '/violations', '/notifications'];
 for (const path of residentPaths) await call(path, resident.accessToken);
 
 const guard = await login('guard1@parking.local');
 if (guard.user.role !== 'GUARD') throw new Error('Sai role bảo vệ');
-for (const path of ['/auth/me', '/areas', '/parking/sessions', '/violations']) await call(path, guard.accessToken);
+const guardPaths = ['/auth/me', '/areas', '/parking/sessions', '/violations', '/notifications'];
+for (const path of guardPaths) await call(path, guard.accessToken);
 
 const tickets = await call('/tickets', resident.accessToken);
 const active = tickets.find((ticket) => ticket.status === 'ACTIVE');
@@ -24,4 +25,4 @@ if (active) {
   const verified = await call('/parking/verify-qr', guard.accessToken, { method: 'POST', body: JSON.stringify({ qrToken: qr.token }) });
   if (verified.id !== active.id) throw new Error('QR trả về sai vé');
 }
-console.log(`MOBILE_API_SMOKE_OK: resident ${residentPaths.length} API, guard 4 API${active ? ', QR thật đã xác thực' : ', seed không có vé ACTIVE để xác thực QR'}.`);
+console.log(`MOBILE_API_SMOKE_OK: resident ${residentPaths.length} API, guard ${guardPaths.length} API${active ? ', QR thật đã xác thực' : ', seed không có vé ACTIVE để xác thực QR'}.`);

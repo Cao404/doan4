@@ -60,8 +60,40 @@ try {
   assert.equal(refunded.ticket.status, 'REVOKED'); assert.equal(refunded.status, 'CANCELLED');
   assert.equal(refunded.payments.find(p => p.status === 'REFUNDED').amount, paid.payments[0].amount);
   assert.equal(await row().getByRole('button', { name: 'Ghi nhận tiền', exact: true }).count(), 0);
+
+  // Kiểm thử 3 luồng vận hành mới trên giao diện Web Admin: Tạo nhân viên, Lọc báo cáo, Phát thông báo BQL
+  await page.goto(`${base}/staff`, { waitUntil: 'networkidle' });
+  const newGuardEmail = `ui.guard.${stamp}@parking.local`;
+  await page.getByRole('button', { name: 'Tạo nhân viên', exact: true }).click();
+  const staffDialog = page.getByRole('dialog');
+  await staffDialog.getByLabel('Họ và tên').fill(`Bảo vệ UI ${stamp}`);
+  await staffDialog.getByLabel('Email đăng nhập').fill(newGuardEmail);
+  await staffDialog.getByLabel('Mật khẩu khởi tạo (≥ 8 ký tự)').fill('Parking@123');
+  await staffDialog.getByLabel('Vai trò nhân sự').selectOption('GUARD');
+  await staffDialog.getByRole('button', { name: 'Tạo nhân viên', exact: true }).click();
+  await staffDialog.waitFor({ state: 'hidden' });
+  const guardLogin = await login(newGuardEmail);
+  assert.equal(guardLogin.user.role, 'GUARD');
+
+  await page.goto(`${base}/reports`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Loại phương tiện').selectOption('MOTORBIKE');
+  await page.getByRole('button', { name: 'Tháng này', exact: true }).click();
+  await page.getByText('Doanh thu đã xác nhận').waitFor();
+
+  await page.goto(`${base}/notifications`, { waitUntil: 'networkidle' });
+  const broadcastTitle = `Thông báo trực ca ${stamp}`;
+  await page.getByRole('button', { name: 'Phát thông báo', exact: true }).click();
+  const notifDialog = page.getByRole('dialog');
+  await notifDialog.getByLabel('Nhóm đối tượng nhận').selectOption('ALL_GUARDS');
+  await notifDialog.getByLabel('Tiêu đề thông báo').fill(broadcastTitle);
+  await notifDialog.getByLabel('Nội dung chi tiết').fill('Kiểm tra kỹ biển số xe máy trước khi mở barrier cổng hầm.');
+  await notifDialog.getByRole('button', { name: 'Gửi thông báo', exact: true }).click();
+  await notifDialog.waitFor({ state: 'hidden' });
+  const guardInbox = await call('/notifications', guard.accessToken);
+  assert.ok(guardInbox.some((n) => n.title === broadcastTitle), 'Bảo vệ không nhận được thông báo phát từ Web Admin');
+
   await mkdir('tests/artifacts', { recursive: true });
   await page.screenshot({ path: 'tests/artifacts/business-flow.png', fullPage: true });
   assert.deepEqual(errors, []);
-  process.stdout.write('BUSINESS_UI_OK: duyệt → chuyển khoản → cấp vé → vào bãi → chặn hoàn tiền khi còn xe → xác minh ra → hoàn tiền và thu hồi vé.\n');
+  process.stdout.write('BUSINESS_UI_OK: duyệt → chuyển khoản → cấp vé → vào bãi → chặn hoàn tiền khi còn xe → xác minh ra → hoàn tiền/thu hồi vé → tạo nhân viên → lọc báo cáo → phát thông báo BQL.\n');
 } finally { await browser.close(); }
