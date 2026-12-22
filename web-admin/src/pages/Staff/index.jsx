@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { PencilSimple, Plus } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
@@ -6,10 +6,13 @@ import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import FormDialog from '../../components/common/FormDialog';
+import Scene3DLoader from '../../components/three/Scene3DLoader';
 import { useResource } from '../../hooks/useResource';
 import { createUser, getUsers, updateUser } from '../../services/staffApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
+
+const StaffCommand3D = lazy(() => import('../../components/three/StaffCommand3D'));
 
 const STAFF_ROLE_OPTIONS = [
   { value: 'GUARD', label: 'Bảo vệ' },
@@ -46,6 +49,7 @@ export default function Staff() {
   const [roleFilter, setRoleFilter] = useState('');
   const [dialogMode, setDialogMode] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [focusedId, setFocusedId] = useState(null);
   const [values, setValues] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,6 +62,19 @@ export default function Staff() {
           `${x.fullName} ${x.email} ${x.phone || ''} ${x.role}`.toLowerCase().includes(query.toLowerCase()),
       ),
     [items, query, roleFilter],
+  );
+
+  useEffect(() => {
+    if (!filtered.length) {
+      setFocusedId(null);
+      return;
+    }
+    setFocusedId((prev) => (filtered.some((u) => u.id === prev) ? prev : filtered[0].id));
+  }, [filtered]);
+
+  const focusedUser = useMemo(
+    () => filtered.find((u) => u.id === focusedId) || filtered[0] || null,
+    [filtered, focusedId],
   );
 
   const openCreate = () => {
@@ -154,6 +171,14 @@ export default function Staff() {
           </Button>
         }
       />
+      <Scene3DLoader label="Đang tải trung tâm phân quyền 4 vai trò 3D...">
+        <StaffCommand3D
+          users={filtered}
+          selectedUser={focusedUser}
+          roleFilter={roleFilter}
+          onSelectUser={(u) => setFocusedId(u.id)}
+        />
+      </Scene3DLoader>
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm tên, email, SĐT hoặc vai trò">
         <select aria-label="Lọc theo vai trò" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
           <option value="">Tất cả vai trò</option>
@@ -170,7 +195,13 @@ export default function Staff() {
             <h2>Danh sách tài khoản</h2>
             <span>{filtered.length} tài khoản</span>
           </header>
-          <DataTable columns={columns} data={filtered} loading={loading} />
+          <DataTable
+            columns={columns}
+            data={filtered}
+            loading={loading}
+            onRowClick={(row) => setFocusedId(row.id)}
+            selectedKey={focusedUser?.id ?? null}
+          />
         </div>
       </section>
       <FormDialog

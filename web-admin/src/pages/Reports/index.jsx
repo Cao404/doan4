@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { ChartBar, CarProfile as Parking, DownloadSimple, Funnel, Warning } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
+import Scene3DLoader from '../../components/three/Scene3DLoader';
 import { getDashboard, getParking, getRevenue, getViolationReport } from '../../services/reportApi';
 import { formatCurrency } from '../../utils/formatCurrency';
+
+const ReportAnalytics3D = lazy(() => import('../../components/three/ReportAnalytics3D'));
 
 const TYPE_LABEL = {
   INVALID_QR: 'QR không hợp lệ',
@@ -172,6 +175,18 @@ export default function Reports() {
       </section>
 
       {error && <div className="error-banner">{error}</div>}
+      {!loading && (
+        <Scene3DLoader label="Đang tải trung tâm biểu đồ khối 3D...">
+          <ReportAnalytics3D
+            revenue={data.revenue}
+            parking={data.parking}
+            violations={data.violations}
+            applied={applied}
+            totalRevenue={totalRevenue}
+            usageRate={filteredUsageRate}
+          />
+        </Scene3DLoader>
+      )}
       {loading ? (
         <div className="report-skeleton">
           <span />

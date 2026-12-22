@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
+import Scene3DLoader from '../../components/three/Scene3DLoader';
 import { useResource } from '../../hooks/useResource';
 import { getAuditLogs } from '../../services/auditApi';
 import { formatDate } from '../../utils/formatDate';
+
+const AuditLedger3D = lazy(() => import('../../components/three/AuditLedger3D'));
 
 const ENTITIES = ['ALL', 'ParkingRegistration', 'Payment', 'ParkingTicket', 'ParkingSession', 'Violation', 'PriceConfig', 'User'];
 
@@ -14,6 +17,7 @@ export default function AuditLogs() {
   const { items, loading, error, refresh } = useResource(getAuditLogs);
   const [query, setQuery] = useState('');
   const [entity, setEntity] = useState('ALL');
+  const [focusedId, setFocusedId] = useState(null);
 
   const filtered = useMemo(
     () =>
@@ -25,6 +29,19 @@ export default function AuditLogs() {
             .includes(query.toLowerCase()),
       ),
     [items, query, entity],
+  );
+
+  useEffect(() => {
+    if (!filtered.length) {
+      setFocusedId(null);
+      return;
+    }
+    setFocusedId((prev) => (filtered.some((r) => r.id === prev) ? prev : filtered[0].id));
+  }, [filtered]);
+
+  const focusedLog = useMemo(
+    () => filtered.find((r) => r.id === focusedId) || filtered[0] || null,
+    [filtered, focusedId],
   );
 
   const columns = [
@@ -64,6 +81,9 @@ export default function AuditLogs() {
           </Button>
         }
       />
+      <Scene3DLoader label="Đang tải chuỗi khối kiểm toán 3D...">
+        <AuditLedger3D logs={filtered} selectedLog={focusedLog} onSelectLog={(row) => setFocusedId(row.id)} />
+      </Scene3DLoader>
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm hành động, mã đối tượng, người thao tác, lý do">
         <select value={entity} onChange={(e) => setEntity(e.target.value)}>
           {ENTITIES.map((item) => (
@@ -85,6 +105,8 @@ export default function AuditLogs() {
             data={filtered}
             loading={loading}
             pageSize={15}
+            onRowClick={(row) => setFocusedId(row.id)}
+            selectedKey={focusedLog?.id ?? null}
             emptyTitle="Chưa có nhật ký kiểm toán"
             emptyDescription="Các thao tác duyệt, thu tiền, hoàn tiền, xác minh xe ra và phân quyền sẽ được ghi tại đây."
           />

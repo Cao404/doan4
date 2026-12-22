@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { PencilSimple, Plus } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import FormDialog from '../../components/common/FormDialog';
+import Scene3DLoader from '../../components/three/Scene3DLoader';
 import { getAreas } from '../../services/parkingApi';
 import { createPlan, createPrice, getPlans, getPrices, updatePlan, updatePrice } from '../../services/pricingApi';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
+
+const PricingTiers3D = lazy(() => import('../../components/three/PricingTiers3D'));
 
 const TYPES = [
   { value: 'MOTORBIKE', label: 'Xe máy' },
@@ -27,6 +30,7 @@ export default function Pricing() {
   const [values, setValues] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [focus, setFocus] = useState({ kind: 'plan', id: null });
   const toast = useToast();
 
   const load = async () => {
@@ -46,6 +50,20 @@ export default function Pricing() {
   useEffect(() => {
     load();
   }, []);
+
+  const focusedPlan = useMemo(
+    () => (focus.kind === 'plan' ? plans.find((p) => p.id === focus.id) || plans[0] || null : null),
+    [focus, plans],
+  );
+  const focusedPrice = useMemo(
+    () => (focus.kind === 'price' ? prices.find((p) => p.id === focus.id) || null : null),
+    [focus, prices],
+  );
+
+  const selectByVehicleType = (type) => {
+    const matchPlan = plans.find((p) => p.vehicleType === type);
+    if (matchPlan) setFocus({ kind: 'plan', id: matchPlan.id });
+  };
 
   const open = (type, row = null) => {
     setDialog({ type, row });
@@ -186,6 +204,16 @@ export default function Pricing() {
   return (
     <div className="page-stack">
       <PageHeader title="Gói gửi & bảng giá" description="Giữ lịch sử mức giá theo thời gian và khu vực áp dụng." />
+      <Scene3DLoader label="Đang tải bục biểu phí 3D...">
+        <PricingTiers3D
+          plans={plans}
+          prices={prices}
+          areas={areas}
+          focusedPlan={focusedPlan}
+          focusedPrice={focusedPrice}
+          onSelectVehicleType={selectByVehicleType}
+        />
+      </Scene3DLoader>
       {error && <div className="error-banner">{error}</div>}
       <section className="bezel-shell">
         <div className="bezel-core data-panel">
@@ -198,7 +226,13 @@ export default function Pricing() {
               Thêm gói
             </Button>
           </header>
-          <DataTable columns={planColumns} data={plans} loading={loading} />
+          <DataTable
+            columns={planColumns}
+            data={plans}
+            loading={loading}
+            onRowClick={(row) => setFocus({ kind: 'plan', id: row.id })}
+            selectedKey={focus.kind === 'plan' ? focusedPlan?.id ?? null : null}
+          />
         </div>
       </section>
       <section className="bezel-shell">
@@ -212,7 +246,13 @@ export default function Pricing() {
               Thêm mức giá
             </Button>
           </header>
-          <DataTable columns={priceColumns} data={prices} loading={loading} />
+          <DataTable
+            columns={priceColumns}
+            data={prices}
+            loading={loading}
+            onRowClick={(row) => setFocus({ kind: 'price', id: row.id })}
+            selectedKey={focus.kind === 'price' ? focusedPrice?.id ?? null : null}
+          />
         </div>
       </section>
       <FormDialog
