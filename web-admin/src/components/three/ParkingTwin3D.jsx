@@ -11,8 +11,22 @@ import {
   createDetailedCarMesh,
   createElevatorSignTexture,
   createLedSignTexture,
+  createMotorbikeMesh,
   createPillarHazardTexture,
 } from './sceneTextures';
+import {
+  attachStudioEnvironment,
+  createAnprCameraPost,
+  createBarrierGateDetailed,
+  createCinematicPipeline,
+  createConcreteWallTexture,
+  createEpoxySurfaceTextures,
+  createEvChargerDetailed,
+  createGuardBoothDetailed,
+  createQrKioskDetailed,
+  RoundedBoxGeometry,
+} from './pbrEngine';
+import { disposeObject3D } from './sceneBuilders';
 
 const MAX_RENDERED_SLOTS = 24;
 
@@ -38,7 +52,7 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
   const usageRate = capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : 0;
   const isInactive = selectedArea?.status !== 'ACTIVE';
 
-  // Ánh xạ tỷ lệ sức chứa thực tế lên tối đa 24 vị trí đỗ 3D (InstancedMesh)
+  // Ánh xạ tỷ lệ sức chứa thực tế lên tối đa 24 vị trí đỗ 3D
   const totalSlots = Math.max(8, Math.min(MAX_RENDERED_SLOTS, capacity || 12));
   const filledSlots =
     capacity > 0 && occupied > 0
@@ -67,129 +81,172 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
     }
 
     const reduced = prefersReducedMotion();
-    const width = container.clientWidth || 640;
-    const height = container.clientHeight || 380;
+    const width = container.clientWidth || 680;
+    const height = container.clientHeight || 420;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.38;
+    renderer.toneMappingExposure = 1.22;
     container.appendChild(renderer.domElement);
 
     const textures = [];
     const trackTex = (t) => {
-      textures.push(t);
+      if (t) textures.push(t);
       return t;
     };
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1526);
-    scene.fog = new THREE.FogExp2(0x0b1526, 0.016);
+    scene.background = new THREE.Color(0x091120);
+    scene.fog = new THREE.FogExp2(0x091120, 0.015);
+    const disposeEnv = attachStudioEnvironment(renderer, scene, 0.82);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 130);
-    camera.position.set(12.2, 9.6, 12.6);
+    const camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 140);
+    camera.position.set(12.8, 9.4, 13.6);
     cameraRef.current = camera;
+
+    const pipeline = createCinematicPipeline(renderer, scene, camera, width, height, 0.14);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
-    controls.minDistance = 8.2;
-    controls.maxDistance = 26;
-    controls.minPolarAngle = 0.18;
-    controls.maxPolarAngle = Math.PI / 2.22;
+    controls.minDistance = 7.6;
+    controls.maxDistance = 27;
+    controls.minPolarAngle = 0.2;
+    controls.maxPolarAngle = Math.PI / 2.18;
     controls.autoRotate = !reduced && autoRotateRef.current;
-    controls.autoRotateSpeed = 0.55;
-    controls.target.set(0, 0.5, 0);
+    controls.autoRotateSpeed = 0.48;
+    controls.target.set(0, 0.7, 0);
     controlsRef.current = controls;
 
-    // Ánh sáng studio 3 điểm + đèn hành lang tầng hầm
-    scene.add(new THREE.AmbientLight(0xcbd5e1, 0.72));
-    scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.3));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.85);
-    dirLight.position.set(11, 18, 10);
+    // Ánh sáng kiến trúc tầng hầm + IBL phản chiếu
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.42));
+    scene.add(new THREE.HemisphereLight(0xeef6ff, 0x162235, 1.0));
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.75);
+    dirLight.position.set(12, 19, 11);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.left = -13;
-    dirLight.shadow.camera.right = 13;
-    dirLight.shadow.camera.top = 13;
-    dirLight.shadow.camera.bottom = -13;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.camera.left = -15;
+    dirLight.shadow.camera.right = 15;
+    dirLight.shadow.camera.top = 15;
+    dirLight.shadow.camera.bottom = -15;
     scene.add(dirLight);
 
-    const accentPoint = new THREE.PointLight(isInactive ? 0xf59e0b : 0x3b82f6, 16, 28);
-    accentPoint.position.set(-7.5, 5.5, -4.5);
-    scene.add(accentPoint);
+    const warmBayLight = new THREE.PointLight(0xe0f2fe, 10, 26);
+    warmBayLight.position.set(-4.5, 4.2, 0);
+    scene.add(warmBayLight);
 
-    const fillPoint = new THREE.PointLight(0x38bdf8, 12, 26);
-    fillPoint.position.set(7.5, 5.2, 5.0);
-    scene.add(fillPoint);
+    const rightBayLight = new THREE.PointLight(0xbae6fd, 10, 26);
+    rightBayLight.position.set(5.5, 4.2, 0);
+    scene.add(rightBayLight);
 
-    // === 1. SÀN EPOXY HẦM CHUNG CƯ & ĐƯỜNG CHẠY PHÂN LÀN ===
+    // === 1. NỀN ĐẾ KIẾN TRÚC TẦNG HẦM EPOXY BÓNG PHẢN CHIẾU PBR ===
     const floorTex = trackTex(createBasementFloorTexture());
-    const deckMatSide = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.68, metalness: 0.16 });
-    const deckMatTop = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.52, metalness: 0.14 });
+    const epoxyPbr = createEpoxySurfaceTextures();
+    trackTex(epoxyPbr.map);
+    trackTex(epoxyPbr.roughnessMap);
+
+    const deckMatSide = new THREE.MeshStandardMaterial({ color: 0x182336, roughness: 0.58, metalness: 0.22 });
+    const deckMatTop = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      roughnessMap: epoxyPbr.roughnessMap,
+      roughness: 0.36,
+      metalness: 0.2,
+      envMapIntensity: 1.25,
+    });
     const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(20.4, 0.45, 13.4),
+      new THREE.BoxGeometry(22.4, 0.56, 14.4),
       [deckMatSide, deckMatSide, deckMatTop, deckMatSide, deckMatSide, deckMatSide],
     );
-    deck.position.y = -0.225;
+    deck.position.y = -0.28;
     deck.receiveShadow = true;
     scene.add(deck);
 
-    const deckEdge = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(20.44, 0.47, 13.44)),
-      new THREE.LineBasicMaterial({ color: isInactive ? 0xf59e0b : 0x38bdf8, transparent: true, opacity: 0.4 }),
-    );
-    deckEdge.position.y = -0.225;
-    scene.add(deckEdge);
+    // Viền nền kiến trúc vát cạnh sáng nhẹ
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.35 });
+    const basePlinth = new THREE.Mesh(new RoundedBoxGeometry(23.0, 0.16, 15.0, 2, 0.04), trimMat);
+    basePlinth.position.y = -0.58;
+    scene.add(basePlinth);
 
-    // === 2. CÁC Ô ĐỖ XE (INSTANCEDMESH + RAYCASTER) ===
+    // === 2. TƯỜNG VÂY BÊ TÔNG PHÍA SAU + TỦ PCCC ĐỎ + BIỂN THOÁT HIỂM (MẶT CẮT CUTAWAY) ===
+    const wallTex = trackTex(
+      createConcreteWallTexture(`${selectedArea?.code || 'B1'} · ${selectedArea?.name || 'HẦM GỬI XE THÁNG'}`),
+    );
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(22.4, 3.85, 0.38),
+      new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.72, metalness: 0.08 }),
+    );
+    backWall.position.set(0, 1.92, -7.02);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    // Bó vỉa thấp phía trước & hông để mô hình như một sa bàn kiến trúc hoàn chỉnh
+    const frontCurb = new THREE.Mesh(new RoundedBoxGeometry(22.4, 0.24, 0.32, 2, 0.04), deckMatSide);
+    frontCurb.position.set(0, 0.12, 7.04);
+    scene.add(frontCurb);
+
+    // 2 tủ hộp cứu hỏa PCCC sơn đỏ + đèn lối thoát hiểm EXIT xanh gắn trên tường sau
+    const fireMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.45, roughness: 0.3 });
+    const exitMat = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 2.2 });
+    [-4.8, 4.8].forEach((fx) => {
+      const cabinet = new THREE.Mesh(new RoundedBoxGeometry(0.75, 1.12, 0.26, 2, 0.03), fireMat);
+      cabinet.position.set(fx, 1.25, -6.72);
+      scene.add(cabinet);
+      const glassDoor = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.46, 0.46),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.7 }),
+      );
+      glassDoor.position.set(fx, 1.44, -6.58);
+      scene.add(glassDoor);
+
+      const exitSign = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.24, 0.08, 2, 0.02), exitMat);
+      exitSign.position.set(fx, 3.35, -6.78);
+      scene.add(exitSign);
+    });
+
+    // === 3. CÁC Ô ĐỖ XE + CHẶN BÁNH VÁT CẠNH + ĐÈN CẢM BIẾN TRẦN + XE ĐỖ SIÊU CHI TIẾT ===
     const cols = Math.ceil(totalSlots / 2);
-    const spacingX = Math.min(2.1, 14.6 / Math.max(cols, 4));
-    const startX = -((cols - 1) * spacingX) / 2;
+    const spacingX = Math.min(2.15, 14.2 / Math.max(cols, 4));
+    const startX = -((cols - 1) * spacingX) / 2 + 0.4;
 
     const bayPadTex = trackTex(createBayPadTexture());
-    const bayGeo = new THREE.PlaneGeometry(spacingX * 0.85, 3.25);
-    const bayMat = new THREE.MeshStandardMaterial({ map: bayPadTex, color: 0xffffff, roughness: 0.48, metalness: 0.1 });
+    const bayGeo = new THREE.PlaneGeometry(spacingX * 0.86, 3.35);
+    const bayMat = new THREE.MeshStandardMaterial({
+      map: bayPadTex,
+      color: 0xffffff,
+      roughness: 0.42,
+      metalness: 0.12,
+    });
     const bayInst = new THREE.InstancedMesh(bayGeo, bayMat, totalSlots);
     bayInst.receiveShadow = true;
 
-    const ledGeo = new THREE.BoxGeometry(0.56, 0.11, 0.22);
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const ledGeo = new RoundedBoxGeometry(0.42, 0.12, 0.24, 2, 0.03);
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffffff,
+      emissiveIntensity: 1.6,
+    });
     const ledInst = new THREE.InstancedMesh(ledGeo, ledMat, totalSlots);
 
-    const stopGeo = new THREE.BoxGeometry(spacingX * 0.64, 0.13, 0.19);
-    const stopMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+    const stopGeo = new RoundedBoxGeometry(spacingX * 0.66, 0.14, 0.22, 2, 0.04);
+    const stopMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, metalness: 0.15 });
     const stopInst = new THREE.InstancedMesh(stopGeo, stopMat, totalSlots);
-
-    // Đội xe đỗ chi tiết gồm 3 lớp InstancedMesh: thân xe + kính cabin + 4 lốp
-    const carCount = Math.max(1, filledSlots);
-    const carBodyGeo = new THREE.BoxGeometry(spacingX * 0.65, 0.48, 2.35);
-    const carBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.58 });
-    const carInst = new THREE.InstancedMesh(carBodyGeo, carBodyMat, carCount);
-    carInst.castShadow = true;
-
-    const cabinGeo = new THREE.BoxGeometry(spacingX * 0.52, 0.36, 1.24);
-    const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0b1324, roughness: 0.12, metalness: 0.88 });
-    const cabinInst = new THREE.InstancedMesh(cabinGeo, cabinMat, carCount);
-
-    const tailGeo = new THREE.BoxGeometry(spacingX * 0.56, 0.08, 0.06);
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xf87171 });
-    const tailInst = new THREE.InstancedMesh(tailGeo, tailMat, carCount);
 
     const slotMeta = [];
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    const carPalette = [0x3b82f6, 0x60a5fa, 0xe2e8f0, 0x94a3b8, 0x0ea5e9, 0x38bdf8];
-    let carIdx = 0;
+    const carPalette = [0xf1f5f9, 0x2563eb, 0x94a3b8, 0xdc2626, 0x0ea5e9, 0x334155, 0x10b981, 0xf59e0b];
+    let parkedIdx = 0;
 
     for (let i = 0; i < totalSlots; i++) {
       const row = i < cols ? 0 : 1;
       const col = i < cols ? i : i - cols;
       const x = startX + col * spacingX;
-      const z = row === 0 ? -3.65 : 3.65;
+      const z = row === 0 ? -3.85 : 3.85;
       const isOccupied = i < filledSlots;
       const isEvBay = col === 0;
       const codePrefix = row === 0 ? 'A' : 'B';
@@ -205,37 +262,33 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
       bayInst.setMatrixAt(i, dummy.matrix);
       bayInst.setColorAt(
         i,
-        color.setHex(isInactive ? 0x5c4318 : isOccupied ? 0x1d4ed8 : isEvBay ? 0x0f766e : 0x115e59),
+        color.setHex(isInactive ? 0x5c4318 : isOccupied ? 0x1e40af : isEvBay ? 0x0d9488 : 0x0f766e),
       );
 
-      // Thanh chặn bánh xe sơn vàng
-      dummy.position.set(x, 0.065, row === 0 ? z - 1.32 : z + 1.32);
+      // Thanh chặn bánh xe cao su vàng
+      dummy.position.set(x, 0.07, row === 0 ? z - 1.38 : z + 1.38);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       stopInst.setMatrixAt(i, dummy.matrix);
 
-      // Đèn LED cảm biến trên trần ô đỗ
-      dummy.position.set(x, 2.85, z);
+      // Cảm biến siêu âm trên trần ô đỗ (gắn dưới dầm kỹ thuật y = 3.22)
+      dummy.position.set(x, 3.16, z);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       ledInst.setMatrixAt(i, dummy.matrix);
-      ledInst.setColorAt(i, color.setHex(isInactive ? 0xf59e0b : isOccupied ? 0x60a5fa : 0x10b981));
+      ledInst.setColorAt(i, color.setHex(isInactive ? 0xf59e0b : isOccupied ? 0xef4444 : 0x10b981));
 
+      // Xe đỗ chi tiết thật (Ô tô khí động học & xen kẽ xe tay ga cư dân)
       if (isOccupied) {
-        dummy.position.set(x, 0.36, z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        carInst.setMatrixAt(carIdx, dummy.matrix);
-        carInst.setColorAt(carIdx, color.setHex(carPalette[carIdx % carPalette.length]));
-
-        dummy.position.set(x, 0.72, z + (row === 0 ? -0.06 : 0.06));
-        dummy.updateMatrix();
-        cabinInst.setMatrixAt(carIdx, dummy.matrix);
-
-        dummy.position.set(x, 0.42, z + (row === 0 ? 1.18 : -1.18));
-        dummy.updateMatrix();
-        tailInst.setMatrixAt(carIdx, dummy.matrix);
-        carIdx++;
+        const carHex = carPalette[parkedIdx % carPalette.length];
+        const useBike = parkedIdx > 2 && parkedIdx % 4 === 3;
+        const veh = useBike ? createMotorbikeMesh(carHex) : createDetailedCarMesh(carHex, 0xdbeafe);
+        const sc = useBike ? 0.88 : Math.min(0.68, (spacingX * 0.42) / 1.0);
+        veh.scale.setScalar(sc);
+        veh.position.set(x, 0, z);
+        veh.rotation.y = row === 0 ? 0 : Math.PI;
+        scene.add(veh);
+        parkedIdx++;
       }
     }
 
@@ -246,98 +299,134 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
     stopInst.instanceMatrix.needsUpdate = true;
     scene.add(bayInst, ledInst, stopInst);
 
-    if (filledSlots > 0) {
-      carInst.instanceMatrix.needsUpdate = true;
-      if (carInst.instanceColor) carInst.instanceColor.needsUpdate = true;
-      cabinInst.instanceMatrix.needsUpdate = true;
-      tailInst.instanceMatrix.needsUpdate = true;
-      scene.add(carInst, cabinInst, tailInst);
-    }
-
     // Khung sáng định vị ô đỗ khi di chuột / click (Raycaster)
     const selectHighlight = new THREE.Mesh(
       new THREE.RingGeometry(0.95, 1.12, 4),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.94 }),
     );
     selectHighlight.rotation.x = -Math.PI / 2;
     selectHighlight.rotation.z = Math.PI / 4;
-    selectHighlight.scale.set(spacingX * 0.56, 1.85, 1);
+    selectHighlight.scale.set(spacingX * 0.56, 1.88, 1);
     selectHighlight.visible = false;
     scene.add(selectHighlight);
 
-    // === 3. CỘT KẾT CẤU CHÂN SƠN VÀNG-ĐEN PHẢN QUANG + ĐÈN TUÝP TRẦN ===
-    const pillarTex = trackTex(createPillarHazardTexture());
-    const pillarMat = new THREE.MeshStandardMaterial({ map: pillarTex, roughness: 0.62, metalness: 0.1 });
-    const pillarGeo = new THREE.BoxGeometry(0.48, 3.4, 0.48);
-    [
-      [-8.8, 1.72, -5.85],
-      [0, 1.72, -5.85],
-      [8.8, 1.72, -5.85],
-      [-8.8, 1.72, 5.85],
-      [0, 1.72, 5.85],
-      [8.8, 1.72, 5.85],
-    ].forEach(([x, y, z]) => {
-      const p = new THREE.Mesh(pillarGeo, pillarMat);
-      p.position.set(x, y, z);
-      p.castShadow = true;
-      scene.add(p);
+    // === 4. CỘT BÊ TÔNG + XÀ DẦM TRẦN + ỐNG PCCC ĐỎ + ỐNG GIÓ BẠC + MÁNG ĐÈN LED TREO ===
+    const pillarTex = trackTex(createPillarHazardTexture((selectedArea?.code || 'B1').slice(0, 6)));
+    const pillarMat = new THREE.MeshStandardMaterial({ map: pillarTex, roughness: 0.58, metalness: 0.14 });
+    const pillarGeo = new RoundedBoxGeometry(0.54, 3.85, 0.54, 2, 0.05);
+    const beamConcreteMat = new THREE.MeshStandardMaterial({ color: 0x1e2b40, roughness: 0.72, metalness: 0.12 });
+
+    const colXs = [-8.6, 0.2, 8.8];
+    colXs.forEach((x) => {
+      [-6.05, 6.05].forEach((z) => {
+        const p = new THREE.Mesh(pillarGeo, pillarMat);
+        p.position.set(x, 1.925, z);
+        p.castShadow = true;
+        scene.add(p);
+      });
+      // Xà dầm bê tông ngang nối 2 cột đối diện
+      const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 12.6), beamConcreteMat);
+      crossBeam.position.set(x, 3.75, 0);
+      scene.add(crossBeam);
     });
 
-    // Thanh đèn tuýp LED bố trí dọc 2 mép làn (z = ±1.55, y = 3.68) để giữ tầm nhìn thẳng tới biển Thang máy thoáng 100%
-    const tubeGeo = new THREE.BoxGeometry(3.2, 0.06, 0.14);
-    const tubeMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
-    [-5.2, 0, 5.2].forEach((x) => {
-      [-1.55, 1.55].forEach((z) => {
-        const tube = new THREE.Mesh(tubeGeo, tubeMat);
-        tube.position.set(x, 3.68, z);
-        scene.add(tube);
+    // Dầm dọc 2 bên & hệ ống MEP (ống chữa cháy PCCC đỏ + ống thông gió tôn bạc)
+    const pipeRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.52, roughness: 0.26 });
+    const ductSilverMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.26 });
+    [-5.35, 5.35].forEach((z) => {
+      const firePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 19.6, 12), pipeRedMat);
+      firePipe.rotation.z = Math.PI / 2;
+      firePipe.position.set(0.2, 3.48, z);
+      scene.add(firePipe);
+    });
+    const airDuct = new THREE.Mesh(new RoundedBoxGeometry(19.2, 0.24, 0.52, 2, 0.03), ductSilverMat);
+    airDuct.position.set(0.2, 3.46, -4.65);
+    scene.add(airDuct);
+
+    // Máng đèn LED công nghiệp thật (chụp nhôm + dải phát quang + thanh treo từ dầm)
+    const housingAluMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.25 });
+    const tubeGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xe0f2fe,
+      emissiveIntensity: 2.3,
+    });
+    const rodMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3 });
+
+    [-4.4, 0.2, 4.8].forEach((x) => {
+      [-1.7, 1.7].forEach((z) => {
+        const fixture = new THREE.Group();
+        fixture.position.set(x, 3.48, z);
+        const cap = new THREE.Mesh(new RoundedBoxGeometry(2.85, 0.09, 0.24, 2, 0.02), housingAluMat);
+        cap.position.y = 0.04;
+        fixture.add(cap);
+        const diffuser = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.04, 0.16), tubeGlowMat);
+        diffuser.position.y = -0.015;
+        fixture.add(diffuser);
+        [-1.1, 1.1].forEach((rx) => {
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.36, 6), rodMat);
+          rod.position.set(rx, 0.24, 0);
+          fixture.add(rod);
+        });
+        scene.add(fixture);
       });
     });
 
-    // === 4. TRẠM SẠC XE ĐIỆN EV (NGHỊ ĐỊNH 95/2024 & LUẬT NHÀ Ở 2023) ===
-    const evBodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.4 });
-    const evScreenMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
-    [-5.35, 5.35].forEach((zPos) => {
-      const charger = new THREE.Group();
-      charger.position.set(startX, 0, zPos);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.25, 0.28), evBodyMat);
-      box.position.y = 0.625;
-      charger.add(box);
-      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.3), evScreenMat);
-      scr.position.y = 0.92;
-      charger.add(scr);
-      scene.add(charger);
+    // Thanh máng treo cảm biến dọc 2 dãy đỗ
+    [-3.85, 3.85].forEach((z) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.06, 0.08), housingAluMat);
+      rail.position.set(0.4, 3.26, z);
+      scene.add(rail);
     });
 
-    // === 5. LÕI THANG MÁY LÊN TÒA NHÀ CHUNG CƯ (CUỐI HẦM PHẢI) ===
-    const elevWall = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 3.45, 5.2),
-      new THREE.MeshStandardMaterial({ color: 0x24344d, roughness: 0.55 }),
-    );
-    elevWall.position.set(9.55, 1.74, 0);
+    // === 5. TRẠM SẠC XE ĐIỆN EV CÓ DÂY CÁP CONG (NGHỊ ĐỊNH 95/2024) ===
+    [-5.8, 5.8].forEach((zPos) => {
+      const ev = createEvChargerDetailed();
+      ev.position.set(startX, 0, zPos);
+      ev.rotation.y = zPos > 0 ? Math.PI : 0;
+      scene.add(ev);
+    });
+
+    // === 6. SẢNH THANG MÁY LÊN CĂN HỘ ỐP ĐÁ + CỬA INOX BÓNG + LAN CAN ===
+    const elevStoneMat = new THREE.MeshStandardMaterial({ color: 0x26344b, roughness: 0.42, metalness: 0.22 });
+    const elevWall = new THREE.Mesh(new RoundedBoxGeometry(1.3, 3.85, 5.6, 2, 0.05), elevStoneMat);
+    elevWall.position.set(10.35, 1.925, 0);
     scene.add(elevWall);
 
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.72, roughness: 0.22 });
-    [-1.1, 1.1].forEach((z) => {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.25, 1.55), doorMat);
-      door.position.set(8.98, 1.14, z);
-      scene.add(door);
+    // Viền sảnh bậc thềm & cửa inox xước phản chiếu IBL
+    const lobbyStep = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.1, 5.6, 2, 0.03), deckMatSide);
+    lobbyStep.position.set(9.18, 0.05, 0);
+    scene.add(lobbyStep);
+
+    const steelDoorMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 });
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 });
+    const floorLedMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 2.2 });
+
+    [-1.25, 1.25].forEach((z) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.38, 1.66), doorFrameMat);
+      frame.position.set(9.7, 1.22, z);
+      scene.add(frame);
+      [-0.38, 0.38].forEach((dz) => {
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.24, 0.72), steelDoorMat);
+        leaf.position.set(9.66, 1.18, z + dz);
+        scene.add(leaf);
+      });
+      const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.34), floorLedMat);
+      indicator.position.set(9.65, 2.48, z);
+      scene.add(indicator);
     });
 
     const elevSignTex = trackTex(createElevatorSignTexture());
-    const elevSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.78), new THREE.MeshBasicMaterial({ map: elevSignTex }));
+    const elevSign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.78), new THREE.MeshBasicMaterial({ map: elevSignTex }));
     elevSign.rotation.y = -Math.PI / 2;
-    elevSign.position.set(8.94, 2.82, 0);
+    elevSign.position.set(9.62, 3.12, 0);
     scene.add(elevSign);
 
-    const elevGlow = new THREE.PointLight(0x34d399, 10, 11);
-    elevGlow.position.set(7.4, 2.6, 0);
+    const elevGlow = new THREE.PointLight(0x34d399, 9, 12);
+    elevGlow.position.set(8.1, 2.8, 0);
     scene.add(elevGlow);
 
-    // === 6. CỔNG KIỂM SOÁT RA/VÀO + 2 BARRIER SỌC ĐỎ-TRẮNG + BỐT BẢO VỆ ===
+    // === 7. CỔNG KIỂM SOÁT RA/VÀO + BỐT BẢO VỆ KÍNH CCTV + 2 BARRIER LED + CAMERA ANPR + CỘT QR ===
     const barrierTex = trackTex(createBarrierStripeTexture());
-    const barrierMat = new THREE.MeshStandardMaterial({ map: barrierTex, roughness: 0.38 });
-    const housingMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.3 });
 
     // Cổng vòm đầu hầm trái
     const entrySignTex = trackTex(
@@ -348,49 +437,77 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
       ),
     );
     const entryBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.72, 5.2),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }),
+      new RoundedBoxGeometry(0.55, 0.82, 5.8, 2, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x162238, metalness: 0.45, roughness: 0.4 }),
     );
-    entryBeam.position.set(-9.15, 2.95, 0);
+    entryBeam.position.set(-9.65, 3.12, 0);
     scene.add(entryBeam);
-    const entrySign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.64), new THREE.MeshBasicMaterial({ map: entrySignTex }));
+
+    const entrySign = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 0.68), new THREE.MeshBasicMaterial({ map: entrySignTex }));
     entrySign.rotation.y = -Math.PI / 2;
-    entrySign.position.set(-9.4, 2.95, 0);
+    entrySign.position.set(-9.94, 3.12, 0);
     scene.add(entrySign);
 
-    // Hộp động cơ & thanh chắn làn vào
-    const motorIn = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.92, 0.38), housingMat);
-    motorIn.position.set(-8.8, 0.46, -2.05);
-    scene.add(motorIn);
+    const entrySignInner = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 0.68), new THREE.MeshBasicMaterial({ map: entrySignTex }));
+    entrySignInner.rotation.y = Math.PI / 2;
+    entrySignInner.position.set(-9.36, 3.12, 0);
+    scene.add(entrySignInner);
 
-    const gateInPivot = new THREE.Group();
-    gateInPivot.position.set(-8.8, 0.82, -2.05);
-    const armIn = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.15), barrierMat);
-    armIn.position.set(0, 0, 1.08);
-    gateInPivot.add(armIn);
-    scene.add(gateInPivot);
+    // Bốt bảo vệ kính trong suốt có 2 màn hình CCTV đặt cạnh cổng vào
+    const guardBooth = createGuardBoothDetailed(isInactive ? 0xf59e0b : 0x38bdf8);
+    guardBooth.position.set(-9.55, 0, -4.45);
+    guardBooth.rotation.y = Math.PI / 2;
+    guardBooth.scale.setScalar(0.86);
+    scene.add(guardBooth);
 
-    // Hộp động cơ & thanh chắn làn ra
-    const motorOut = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.92, 0.38), housingMat);
-    motorOut.position.set(-8.8, 0.46, 2.05);
-    scene.add(motorOut);
+    // 2 Barrier LED làn vào & làn ra
+    const gateIn = createBarrierGateDetailed(barrierTex, 2.15, 'z');
+    gateIn.group.position.set(-8.95, 0, -2.25);
+    scene.add(gateIn.group);
 
-    const gateOutPivot = new THREE.Group();
-    gateOutPivot.position.set(-8.8, 0.82, 2.05);
-    const armOut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.15), barrierMat);
-    armOut.position.set(0, 0, -1.08);
-    gateOutPivot.add(armOut);
-    scene.add(gateOutPivot);
+    const gateOut = createBarrierGateDetailed(barrierTex, 2.15, '-z');
+    gateOut.group.position.set(-8.95, 0, 2.25);
+    scene.add(gateOut.group);
 
-    // === 7. XE CƯ DÂN DI CHUYỂN TUẦN HOÀN DỌC LÀN DẪN HƯỚNG ===
+    // 2 Cột camera ANPR nhận diện biển số + 2 trụ quẹt QR
+    const camIn = createAnprCameraPost();
+    camIn.position.set(-9.9, 0, -2.35);
+    camIn.rotation.y = -0.35;
+    scene.add(camIn);
+
+    const camOut = createAnprCameraPost();
+    camOut.position.set(-7.9, 0, 2.35);
+    camOut.rotation.y = Math.PI + 0.35;
+    scene.add(camOut);
+
+    const qrIn = createQrKioskDetailed(0x38bdf8);
+    qrIn.group.position.set(-9.7, 0, -1.95);
+    qrIn.group.rotation.y = Math.PI / 2;
+    qrIn.group.scale.setScalar(0.82);
+    scene.add(qrIn.group);
+
+    const qrOut = createQrKioskDetailed(0x34d399);
+    qrOut.group.position.set(-8.15, 0, 1.95);
+    qrOut.group.rotation.y = -Math.PI / 2;
+    qrOut.group.scale.setScalar(0.82);
+    scene.add(qrOut.group);
+
+    // === 8. HAI PHƯƠNG TIỆN DI CHUYỂN NGƯỢC CHIỀU DỌC LÀN (Ô TÔ + XE TAY GA) ===
     const movingCar = createDetailedCarMesh(0x38bdf8, 0xe0f2fe);
-    movingCar.scale.set(0.68, 0.68, 0.68);
-    movingCar.position.set(-6.5, 0, -0.92);
+    movingCar.scale.setScalar(0.66);
+    movingCar.position.set(-6.5, 0, -0.95);
     movingCar.rotation.y = Math.PI / 2;
     movingCar.visible = !isInactive;
     scene.add(movingCar);
 
-    // Raycaster tương tác hover & click ô đỗ (tái sử dụng Vector2 để không tạo rác)
+    const movingBike = createMotorbikeMesh(0xf8fafc);
+    movingBike.scale.setScalar(0.84);
+    movingBike.position.set(2.8, 0, 1.0);
+    movingBike.rotation.y = -Math.PI / 2;
+    movingBike.visible = !isInactive;
+    scene.add(movingBike);
+
+    // Raycaster tương tác hover & click ô đỗ
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -426,7 +543,7 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
     const onPointerUp = (e) => {
       const dx = Math.abs(e.clientX - pointerDownPos.x);
       const dy = Math.abs(e.clientY - pointerDownPos.y);
-      if (dx > 6 || dy > 6) return; // Đang xoay camera bằng kéo chuột
+      if (dx > 6 || dy > 6) return;
       const hit = pickSlot(e);
       if (hit) {
         setSelectedSlot(hit);
@@ -437,7 +554,7 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
           camTweenRef.current?.kill();
           camTweenRef.current = gsap.to(controls.target, {
             x: hit.x * 0.55,
-            y: 0.4,
+            y: 0.45,
             z: hit.z * 0.55,
             duration: 0.65,
             ease: 'power2.out',
@@ -457,8 +574,8 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
         const h = Math.max(1, entry.contentRect.height);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-        if (reduced) renderer.render(scene, camera);
+        pipeline.resize(w, h);
+        if (reduced) pipeline.render();
       }
     });
     resizeObserver.observe(container);
@@ -470,40 +587,61 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
       controls.update();
 
       if (!isInactive) {
-        // Xe cư dân chạy dọc làn vào -> vòng cuối hầm -> quay ra cổng
         const loop = (t % 14) / 14;
         if (loop < 0.46) {
           const p = loop / 0.46;
-          movingCar.position.set(-9.2 + p * 15.6, 0, -0.95);
+          movingCar.position.set(-9.4 + p * 16.0, 0, -0.95);
           movingCar.rotation.y = Math.PI / 2;
         } else if (loop < 0.54) {
           const p = (loop - 0.46) / 0.08;
           const angle = Math.PI / 2 - p * Math.PI;
-          movingCar.position.set(6.4 + Math.sin(p * Math.PI) * 0.9, 0, -0.95 + p * 1.9);
+          movingCar.position.set(6.6 + Math.sin(p * Math.PI) * 0.9, 0, -0.95 + p * 1.9);
           movingCar.rotation.y = angle;
         } else {
           const p = (loop - 0.54) / 0.46;
-          movingCar.position.set(6.4 - p * 15.6, 0, 0.95);
+          movingCar.position.set(6.6 - p * 16.0, 0, 0.95);
           movingCar.rotation.y = -Math.PI / 2;
         }
 
-        const inOpen = loop < 0.14;
-        const outOpen = loop > 0.86;
-        gateInPivot.rotation.x += ((inOpen ? -Math.PI * 0.42 : 0) - gateInPivot.rotation.x) * 0.12;
-        gateOutPivot.rotation.x += ((outOpen ? Math.PI * 0.42 : 0) - gateOutPivot.rotation.x) * 0.12;
+        // Xe tay ga lệch pha nửa chu kỳ
+        const bLoop = ((t + 7) % 14) / 14;
+        if (bLoop < 0.46) {
+          const p = bLoop / 0.46;
+          movingBike.position.set(-9.2 + p * 15.6, 0, -0.95);
+          movingBike.rotation.y = Math.PI / 2;
+        } else if (bLoop < 0.54) {
+          const p = (bLoop - 0.46) / 0.08;
+          movingBike.position.set(6.4 + Math.sin(p * Math.PI) * 0.7, 0, -0.95 + p * 1.9);
+          movingBike.rotation.y = Math.PI / 2 - p * Math.PI;
+        } else {
+          const p = (bLoop - 0.54) / 0.46;
+          movingBike.position.set(6.4 - p * 15.6, 0, 0.95);
+          movingBike.rotation.y = -Math.PI / 2;
+        }
+
+        const inOpen = loop < 0.16 || bLoop < 0.16;
+        const outOpen = loop > 0.84 || bLoop > 0.84;
+        gateIn.pivot.rotation.x += ((inOpen ? -Math.PI * 0.42 : 0) - gateIn.pivot.rotation.x) * 0.12;
+        gateOut.pivot.rotation.x += ((outOpen ? Math.PI * 0.42 : 0) - gateOut.pivot.rotation.x) * 0.12;
+        gateIn.setOpenColor(inOpen);
+        gateOut.setOpenColor(outOpen);
       } else {
-        gateInPivot.rotation.x = 0;
-        gateOutPivot.rotation.x = 0;
+        gateIn.pivot.rotation.x = 0;
+        gateOut.pivot.rotation.x = 0;
+        gateIn.setOpenColor(false);
+        gateOut.setOpenColor(false);
       }
 
-      renderer.render(scene, camera);
+      pipeline.render();
       raf = requestAnimationFrame(animate);
     };
 
     if (reduced) {
-      gateInPivot.rotation.x = isInactive ? 0 : -0.75;
-      controls.addEventListener('change', () => renderer.render(scene, camera));
-      renderer.render(scene, camera);
+      gateIn.pivot.rotation.x = isInactive ? 0 : -0.75;
+      gateIn.setOpenColor(!isInactive);
+      gateOut.setOpenColor(false);
+      controls.addEventListener('change', () => pipeline.render());
+      pipeline.render();
     } else {
       raf = requestAnimationFrame(animate);
     }
@@ -516,14 +654,10 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
+      pipeline.dispose();
+      disposeEnv();
       textures.forEach((t) => t.dispose());
-      scene.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material.dispose();
-        }
-      });
+      disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
     };
@@ -535,9 +669,9 @@ export default function ParkingTwin3D({ areas = [], selectedId = null, onSelectA
     if (!cam || !ctrl) return;
     setActiveView(preset);
     const targets = {
-      overview: { pos: { x: 12.2, y: 9.6, z: 12.6 }, look: { x: 0, y: 0.5, z: 0 } },
-      gate: { pos: { x: -14.8, y: 5.4, z: 6.2 }, look: { x: -2.4, y: 1.0, z: 0 } },
-      top: { pos: { x: 0.01, y: 19.5, z: 2.2 }, look: { x: 0, y: 0, z: 0 } },
+      overview: { pos: { x: 12.8, y: 9.4, z: 13.6 }, look: { x: 0, y: 0.7, z: 0 } },
+      gate: { pos: { x: -15.4, y: 5.4, z: 6.4 }, look: { x: -3.2, y: 1.15, z: -0.5 } },
+      top: { pos: { x: 0.01, y: 20.5, z: 2.4 }, look: { x: 0, y: 0, z: 0 } },
     };
     const next = targets[preset] || targets.overview;
     if (prefersReducedMotion()) {

@@ -9,6 +9,17 @@ import {
   createMotorbikeMesh,
   createPillarHazardTexture,
 } from './sceneTextures';
+import {
+  attachStudioEnvironment,
+  createAnprCameraPost,
+  createCinematicPipeline,
+  createEpoxySurfaceTextures,
+  createGuardBoothDetailed,
+  createQrKioskDetailed,
+  createTreeDetailed,
+  RoundedBoxGeometry,
+} from './pbrEngine';
+import { disposeObject3D } from './sceneBuilders';
 
 export default function LoginGateScene3D({ gateOpen = false }) {
   const mountRef = useRef(null);
@@ -51,13 +62,16 @@ export default function LoginGateScene3D({ gateOpen = false }) {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x07101f);
-    scene.fog = new THREE.FogExp2(0x07101f, 0.026);
+    scene.fog = new THREE.FogExp2(0x07101f, 0.024);
+    const disposeEnv = attachStudioEnvironment(renderer, scene, 0.78);
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 140);
     const baseCamPos = new THREE.Vector3(7.0, 5.1, 13.6);
     const lookTarget = new THREE.Vector3(0.4, 0.55, -1.6);
     camera.position.copy(baseCamPos);
     camera.lookAt(lookTarget);
+
+    const pipeline = createCinematicPipeline(renderer, scene, camera, width, height, 0.13);
 
     // Ánh sáng studio ban đêm chung cư (sáng rõ mặt đường & 2 làn xe)
     scene.add(new THREE.AmbientLight(0x94a3b8, 0.6));
@@ -86,14 +100,33 @@ export default function LoginGateScene3D({ gateOpen = false }) {
     boothLight.position.set(-4.1, 2.2, 1.0);
     scene.add(boothLight);
 
-    // Sàn đường vào tầng hầm + lưới kỹ thuật
+    // Sàn đường vào tầng hầm Epoxy PBR phản chiếu + tiểu cảnh cây xanh khuôn viên
+    const epoxy = createEpoxySurfaceTextures();
+    trackTex(epoxy.map);
+    trackTex(epoxy.roughnessMap);
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(52, 52),
-      new THREE.MeshStandardMaterial({ color: 0x17253d, roughness: 0.52, metalness: 0.2 }),
+      new THREE.PlaneGeometry(54, 54),
+      new THREE.MeshStandardMaterial({
+        map: epoxy.map,
+        roughnessMap: epoxy.roughnessMap,
+        roughness: 0.42,
+        metalness: 0.22,
+      }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
+
+    [
+      [-6.8, 0, -2.5],
+      [-6.8, 0, 2.5],
+      [6.4, 0, 1.8],
+      [6.4, 0, -4.6],
+    ].forEach(([tx, ty, tz]) => {
+      const tree = createTreeDetailed(1.2);
+      tree.position.set(tx, ty, tz);
+      scene.add(tree);
+    });
 
     const grid = new THREE.GridHelper(44, 44, 0x1d3b66, 0x13243f);
     grid.position.y = 0.012;
@@ -220,64 +253,25 @@ export default function LoginGateScene3D({ gateOpen = false }) {
     gantry.add(beamGlow);
     scene.add(gantry);
 
-    // === 3. BỐT BẢO VỆ TRỰC CA BÊN TRÁI ===
-    const guardBooth = new THREE.Group();
-    guardBooth.position.set(-4.35, 0, 1.05);
-
-    const boothBase = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.05, 1.9), concreteMat);
-    boothBase.position.y = 0.525;
-    boothBase.castShadow = true;
-    guardBooth.add(boothBase);
-
-    const boothGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(1.62, 1.25, 1.82),
-      new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x1d4ed8,
-        emissiveIntensity: 0.42,
-        transparent: true,
-        opacity: 0.45,
-        roughness: 0.12,
-        metalness: 0.6,
-      }),
-    );
-    boothGlass.position.y = 1.65;
-    guardBooth.add(boothGlass);
-
-    const boothMonitor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.36, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 2.0 }),
-    );
-    boothMonitor.position.set(0.3, 1.38, 0);
-    guardBooth.add(boothMonitor);
-
-    const boothRoof = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.18, 2.35), concreteMat);
-    boothRoof.position.y = 2.36;
-    boothRoof.castShadow = true;
-    guardBooth.add(boothRoof);
-
-    const boothBeacon = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.16, 14),
-      new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 2.4 }),
-    );
-    boothBeacon.position.y = 2.52;
-    guardBooth.add(boothBeacon);
+    // === 3. BỐT BẢO VỆ KÍNH CƯỜNG LỰC CCTV + CAMERA ANPR ===
+    const guardBooth = createGuardBoothDetailed(0x38bdf8);
+    guardBooth.position.set(-4.45, 0, 1.05);
+    guardBooth.rotation.y = Math.PI / 2;
     scene.add(guardBooth);
 
+    const anprCam = createAnprCameraPost();
+    anprCam.position.set(-2.5, 0, 1.55);
+    anprCam.rotation.y = -0.45;
+    scene.add(anprCam);
+
     // === 4. TRỤ QUÉT QR THÔNG MINH + TIA LASER 3D ===
-    const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.42, 0.44), concreteMat);
-    pedestal.position.set(0.95, 0.71, 1.55);
-    pedestal.castShadow = true;
-    scene.add(pedestal);
+    const qrUnit = createQrKioskDetailed(0x38bdf8);
+    qrUnit.group.position.set(0.95, 0, 1.55);
+    scene.add(qrUnit.group);
 
-    const screenMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 2.2 });
-    const qrScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.36), screenMat);
-    qrScreen.position.set(0.95, 1.08, 1.78);
-    scene.add(qrScreen);
-
-    const scanRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+    const scanRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
     const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.3, 28), scanRingMat);
-    scanRing.position.set(0.95, 1.08, 1.81);
+    scanRing.position.set(0.95, 1.25, 1.8);
     scene.add(scanRing);
 
     // Tia laser quét QR chiếu ngang vào xe
@@ -298,7 +292,7 @@ export default function LoginGateScene3D({ gateOpen = false }) {
     const housingMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.36, metalness: 0.35 });
 
     // Barrier làn ô tô
-    const carMotorBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.08, 0.42), housingMat);
+    const carMotorBox = new THREE.Mesh(new RoundedBoxGeometry(0.44, 1.08, 0.44, 3, 0.06), housingMat);
     carMotorBox.position.set(0.95, 0.54, 0.2);
     carMotorBox.castShadow = true;
     scene.add(carMotorBox);
@@ -341,7 +335,7 @@ export default function LoginGateScene3D({ gateOpen = false }) {
     scene.add(activeBike);
 
     const parkedCar = createDetailedCarMesh(0x64748b, 0x93c5fd);
-    parkedCar.position.set(5.3, 0, -2.2);
+    parkedCar.position.set(6.45, 0, -2.6);
     parkedCar.rotation.y = -Math.PI * 0.5;
     scene.add(parkedCar);
 
@@ -360,8 +354,8 @@ export default function LoginGateScene3D({ gateOpen = false }) {
         const h = Math.max(1, entry.contentRect.height);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-        if (reduced) renderer.render(scene, camera);
+        pipeline.resize(w, h);
+        if (reduced) pipeline.render();
       }
     });
     resizeObserver.observe(container);
@@ -454,7 +448,7 @@ export default function LoginGateScene3D({ gateOpen = false }) {
       camera.position.z += (targetCamZ - camera.position.z) * 0.04;
       camera.lookAt(lookTarget);
 
-      renderer.render(scene, camera);
+      pipeline.render();
       if (!reduced) raf = requestAnimationFrame(renderFrame);
     };
 
@@ -465,7 +459,7 @@ export default function LoginGateScene3D({ gateOpen = false }) {
       activeBike.position.z = 2.8;
       ledSignMat.map = ledOpenTex;
       ledSignMat.needsUpdate = true;
-      renderer.render(scene, camera);
+      pipeline.render();
     } else {
       raf = requestAnimationFrame(renderFrame);
     }
@@ -474,14 +468,10 @@ export default function LoginGateScene3D({ gateOpen = false }) {
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       container.removeEventListener('pointermove', onPointerMove);
+      pipeline.dispose();
+      disposeEnv();
       textures.forEach((t) => t.dispose());
-      scene.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material.dispose();
-        }
-      });
+      disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
     };

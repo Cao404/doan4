@@ -8,6 +8,18 @@ import {
   createLedSignTexture,
   createPillarHazardTexture,
 } from './sceneTextures';
+import {
+  attachStudioEnvironment,
+  createAnprCameraPost,
+  createBarrierGateDetailed,
+  createCinematicPipeline,
+  createConcreteWallTexture,
+  createEpoxySurfaceTextures,
+  createGuardBoothDetailed,
+  createQrKioskDetailed,
+  RoundedBoxGeometry,
+} from './pbrEngine';
+import { disposeObject3D } from './sceneBuilders';
 
 export default function GateFlow3D({ sessions = [] }) {
   const mountRef = useRef(null);
@@ -41,72 +53,112 @@ export default function GateFlow3D({ sessions = [] }) {
     }
 
     const reduced = prefersReducedMotion();
-    const width = container.clientWidth || 440;
-    const height = container.clientHeight || 196;
+    const width = container.clientWidth || 480;
+    const height = container.clientHeight || 228;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3;
+    renderer.toneMappingExposure = 1.24;
     container.appendChild(renderer.domElement);
 
     const textures = [];
     const trackTex = (t) => {
-      textures.push(t);
+      if (t) textures.push(t);
       return t;
     };
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1526);
-    scene.fog = new THREE.FogExp2(0x0b1526, 0.032);
+    scene.background = new THREE.Color(0x091222);
+    scene.fog = new THREE.FogExp2(0x091222, 0.026);
+    const disposeEnv = attachStudioEnvironment(renderer, scene, 0.78);
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 80);
-    camera.position.set(7.6, 4.4, 8.8);
-    camera.lookAt(0.1, 1.15, 0);
+    camera.position.set(7.8, 4.3, 9.2);
+    camera.lookAt(0.2, 1.2, -0.2);
 
-    scene.add(new THREE.AmbientLight(0x94a3b8, 0.7));
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.35));
-    const key = new THREE.DirectionalLight(0xffffff, 1.75);
-    key.position.set(8, 12, 8);
+    const pipeline = createCinematicPipeline(renderer, scene, camera, width, height, 0.12);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.38));
+    scene.add(new THREE.HemisphereLight(0xeef6ff, 0x1e293b, 0.82));
+    const key = new THREE.DirectionalLight(0xfffbeb, 1.38);
+    key.position.set(8, 13, 9);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
 
-    const statusGlow = new THREE.PointLight(hasAlert ? 0xf59e0b : 0x34d399, 12, 16);
-    statusGlow.position.set(1.6, 2.3, 1.5);
+    const statusGlow = new THREE.PointLight(hasAlert ? 0xf59e0b : 0x34d399, 11, 16);
+    statusGlow.position.set(1.6, 2.5, 1.5);
     scene.add(statusGlow);
 
-    // Sàn + vạch làn
+    // Sàn Epoxy phản chiếu PBR + vách tường hầm phía sau + ống PCCC đỏ
+    const epoxy = createEpoxySurfaceTextures();
+    trackTex(epoxy.map);
+    trackTex(epoxy.roughnessMap);
+
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(28, 20),
-      new THREE.MeshStandardMaterial({ color: 0x16243d, roughness: 0.56, metalness: 0.18 }),
+      new THREE.PlaneGeometry(30, 22),
+      new THREE.MeshStandardMaterial({
+        map: epoxy.map,
+        roughnessMap: epoxy.roughnessMap,
+        roughness: 0.4,
+        metalness: 0.22,
+      }),
     );
     floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(24, 24, 0x1e3a5f, 0x13243f);
-    grid.position.y = 0.015;
-    scene.add(grid);
+    const wallTex = trackTex(createConcreteWallTexture('LÀN KIỂM SOÁT RA VÀO · CỔNG B1'));
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 4.0, 0.35),
+      new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78 }),
+    );
+    backWall.position.set(0, 2.0, -5.2);
+    scene.add(backWall);
 
-    const laneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
-    [-1.4, 1.4].forEach((z) => {
-      const l = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.09), laneMat);
+    const pipeRed = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.08, 22, 12),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.55, roughness: 0.28 }),
+    );
+    pipeRed.rotation.z = Math.PI / 2;
+    pipeRed.position.set(0, 3.65, -4.85);
+    scene.add(pipeRed);
+
+    const laneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
+    [-1.48, 1.48].forEach((z) => {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(18, 0.1), laneMat);
       l.rotation.x = -Math.PI / 2;
       l.position.set(0, 0.02, z);
       scene.add(l);
     });
 
-    // Cổng vòm QR (đặt lùi về x = -0.8 để barrier đặt phía trước không bao giờ che biển LED)
-    const pillarTex = trackTex(createPillarHazardTexture());
-    const pillarMat = new THREE.MeshStandardMaterial({ map: pillarTex, roughness: 0.62 });
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+    // Vạch cảm biến vòng từ dưới mặt đường
+    const loopLine = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 0.98, 4),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.65 }),
+    );
+    loopLine.rotation.x = -Math.PI / 2;
+    loopLine.rotation.z = Math.PI / 4;
+    loopLine.position.set(2.3, 0.022, 0);
+    scene.add(loopLine);
 
-    [-2.05, 2.05].forEach((z) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.25, 0.46), pillarMat);
-      col.position.set(-0.9, 1.64, z);
+    // Cổng vòm QR kiến trúc bo góc
+    const pillarTex = trackTex(createPillarHazardTexture('B1'));
+    const pillarMat = new THREE.MeshStandardMaterial({ map: pillarTex, roughness: 0.58 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x162238, metalness: 0.52, roughness: 0.36 });
+
+    [-2.15, 2.15].forEach((z) => {
+      const col = new THREE.Mesh(new RoundedBoxGeometry(0.5, 3.35, 0.5, 2, 0.05), pillarMat);
+      col.position.set(-0.95, 1.675, z);
+      col.castShadow = true;
       scene.add(col);
     });
 
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 4.9), frameMat);
-    beam.position.set(-0.9, 3.28, 0);
+    const beam = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.82, 5.1, 2, 0.05), frameMat);
+    beam.position.set(-0.95, 3.34, 0);
     scene.add(beam);
 
     const ledTex = trackTex(
@@ -116,51 +168,49 @@ export default function GateFlow3D({ sessions = [] }) {
         hasAlert ? '#f59e0b' : '#34d399',
       ),
     );
-    const ledMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.64), new THREE.MeshBasicMaterial({ map: ledTex }));
+    const ledMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.55, 0.66), new THREE.MeshBasicMaterial({ map: ledTex }));
     ledMesh.rotation.y = Math.PI / 2;
-    ledMesh.position.set(-0.57, 3.28, 0);
+    ledMesh.position.set(-0.59, 3.34, 0);
     scene.add(ledMesh);
 
-    // Thanh chắn Barrier sọc đỏ-trắng đặt riêng phía trước cổng
+    // Bốt bảo vệ kính CCTV + Barrier LED + Cột Camera ANPR + Cột quét QR
+    const booth = createGuardBoothDetailed(hasAlert ? 0xf59e0b : 0x38bdf8);
+    booth.position.set(-0.7, 0, -3.15);
+    booth.scale.setScalar(0.84);
+    scene.add(booth);
+
     const barrierTex = trackTex(createBarrierStripeTexture());
-    const housing = new THREE.Mesh(
-      new THREE.BoxGeometry(0.4, 0.96, 0.4),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.36, metalness: 0.35 }),
-    );
-    housing.position.set(0.95, 0.48, -1.7);
-    scene.add(housing);
+    const barrier = createBarrierGateDetailed(barrierTex, 3.15, 'z');
+    barrier.group.position.set(1.05, 0, -1.78);
+    scene.add(barrier.group);
 
-    const barrierPivot = new THREE.Group();
-    barrierPivot.position.set(0.95, 0.84, -1.7);
-    const arm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 0.1, 3.1),
-      new THREE.MeshStandardMaterial({ map: barrierTex, roughness: 0.36 }),
-    );
-    arm.position.set(0, 0, 1.55);
-    barrierPivot.add(arm);
-    scene.add(barrierPivot);
+    const camPost = createAnprCameraPost();
+    camPost.position.set(2.85, 0, -2.05);
+    camPost.rotation.y = -Math.PI * 0.62;
+    scene.add(camPost);
 
-    // Trụ quét QR bên hông
-    const qrBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.24, 0.36), frameMat);
-    qrBox.position.set(2.1, 0.62, -1.7);
-    scene.add(qrBox);
+    const qrKiosk = createQrKioskDetailed(hasAlert ? 0xf59e0b : 0x38bdf8);
+    qrKiosk.group.position.set(2.15, 0, -1.75);
+    qrKiosk.group.scale.setScalar(0.92);
+    scene.add(qrKiosk.group);
+
     const qrLaser = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.24, 1.9),
+      new THREE.PlaneGeometry(0.24, 2.0),
       new THREE.MeshBasicMaterial({
         color: hasAlert ? 0xf59e0b : 0x38bdf8,
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.42,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
     );
     qrLaser.rotation.x = Math.PI / 2;
-    qrLaser.position.set(2.1, 0.95, -0.65);
+    qrLaser.position.set(2.15, 0.98, -0.62);
     scene.add(qrLaser);
 
-    // Xe ô tô 3D chạy qua cổng kiểm soát
-    const car = createDetailedCarMesh(hasAlert ? 0xf59e0b : 0x3b82f6, 0xe0f2fe);
-    car.scale.set(0.74, 0.74, 0.74);
+    // Ô tô khí động học siêu chi tiết chạy qua cổng kiểm soát
+    const car = createDetailedCarMesh(hasAlert ? 0xf59e0b : 0x2563eb, 0xe0f2fe);
+    car.scale.setScalar(0.74);
     car.rotation.y = -Math.PI / 2;
     car.position.set(3.2, 0, 0);
     scene.add(car);
@@ -171,8 +221,8 @@ export default function GateFlow3D({ sessions = [] }) {
         const h = Math.max(1, entry.contentRect.height);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-        if (reduced) renderer.render(scene, camera);
+        pipeline.resize(w, h);
+        if (reduced) pipeline.render();
       }
     });
     resizeObserver.observe(container);
@@ -182,7 +232,8 @@ export default function GateFlow3D({ sessions = [] }) {
     const animate = () => {
       const t = clock.getElapsedTime();
       if (hasAlert) {
-        barrierPivot.rotation.x += (0 - barrierPivot.rotation.x) * 0.1;
+        barrier.pivot.rotation.x += (0 - barrier.pivot.rotation.x) * 0.1;
+        barrier.setOpenColor(false);
         car.position.x = 3.2;
         statusGlow.intensity = 10 + Math.sin(t * 6) * 5;
         qrLaser.visible = Math.sin(t * 6) > 0;
@@ -199,17 +250,20 @@ export default function GateFlow3D({ sessions = [] }) {
         } else {
           car.position.x = 6.2;
         }
-        const targetRot = open || gateActive ? -Math.PI * 0.4 : 0;
-        barrierPivot.rotation.x += (targetRot - barrierPivot.rotation.x) * 0.12;
+        const isOpen = open || gateActive;
+        const targetRot = isOpen ? -Math.PI * 0.3 : 0;
+        barrier.pivot.rotation.x += (targetRot - barrier.pivot.rotation.x) * 0.12;
+        barrier.setOpenColor(isOpen);
         qrLaser.visible = cycle >= 0.22 && cycle <= 0.46;
       }
-      renderer.render(scene, camera);
+      pipeline.render();
       raf = requestAnimationFrame(animate);
     };
 
     if (reduced) {
-      barrierPivot.rotation.x = hasAlert ? 0 : -Math.PI * 0.34;
-      renderer.render(scene, camera);
+      barrier.pivot.rotation.x = hasAlert ? 0 : -Math.PI * 0.34;
+      barrier.setOpenColor(!hasAlert);
+      pipeline.render();
     } else {
       raf = requestAnimationFrame(animate);
     }
@@ -217,14 +271,10 @@ export default function GateFlow3D({ sessions = [] }) {
     return () => {
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
+      pipeline.dispose();
+      disposeEnv();
       textures.forEach((t) => t.dispose());
-      scene.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material.dispose();
-        }
-      });
+      disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
     };
