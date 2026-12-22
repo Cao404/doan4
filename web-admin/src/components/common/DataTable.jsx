@@ -1,2 +1,103 @@
-import { useEffect,useMemo,useState } from 'react';import { CaretLeft,CaretRight,Plus } from '@phosphor-icons/react';import emptyParking from '../../assets/visuals/empty-parking.webp';
-export default function DataTable({columns,data=[],loading,emptyTitle='Chưa có dữ liệu',emptyDescription='Dữ liệu mới sẽ xuất hiện tại đây.',emptyAction,emptyActionLabel='Thêm mới',rowKey='id',pageSize=10,onRowClick}){const[page,setPage]=useState(1);const pages=Math.max(1,Math.ceil(data.length/pageSize));useEffect(()=>setPage(p=>Math.min(p,pages)),[pages]);const rows=useMemo(()=>data.slice((page-1)*pageSize,page*pageSize),[data,page,pageSize]);if(loading)return <div className="table-skeleton" aria-label="Đang tải dữ liệu"><div className="skeleton-heading"/>{Array.from({length:6},(_,i)=><span key={i} style={{'--skeleton-index':i}}/>)}</div>;if(!data.length)return <div className="empty-state"><img src={emptyParking} alt=""/><strong>{emptyTitle}</strong><p>{emptyDescription}</p>{emptyAction&&<button className="empty-action" onClick={emptyAction}><Plus/> {emptyActionLabel}</button>}</div>;return <div className="table-wrap"><div className="table-scroll"><table className="data-table"><thead><tr>{columns.map(c=><th key={c.key}>{c.label}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={row[rowKey]} onClick={()=>onRowClick?.(row)} className={onRowClick?'clickable-row':''} style={{'--row-index':index}}>{columns.map(c=><td key={c.key} data-label={c.label}>{c.render?c.render(row):row[c.key]??'-'}</td>)}</tr>)}</tbody></table></div><footer className="pagination"><span>{data.length} bản ghi · Trang {page}/{pages}</span><div><button disabled={page===1} onClick={()=>setPage(p=>p-1)} aria-label="Trang trước"><CaretLeft/></button><button disabled={page===pages} onClick={()=>setPage(p=>p+1)} aria-label="Trang sau"><CaretRight/></button></div></footer></div>}
+import { useEffect, useMemo, useState } from 'react';
+import { CaretLeft, CaretRight, Plus } from '@phosphor-icons/react';
+import emptyParking from '../../assets/visuals/empty-parking.webp';
+
+export default function DataTable({
+  columns,
+  data = [],
+  loading,
+  emptyTitle = 'Chưa có dữ liệu',
+  emptyDescription = 'Dữ liệu mới sẽ xuất hiện tại đây.',
+  emptyAction,
+  emptyActionLabel = 'Thêm mới',
+  rowKey = 'id',
+  pageSize = 10,
+  onRowClick,
+  selectedKey = null,
+}) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(data.length / pageSize));
+
+  useEffect(() => {
+    setPage((p) => Math.min(p, pages));
+  }, [pages]);
+
+  const rows = useMemo(() => data.slice((page - 1) * pageSize, page * pageSize), [data, page, pageSize]);
+
+  if (loading) {
+    return (
+      <div className="table-skeleton" aria-label="Đang tải dữ liệu">
+        <div className="skeleton-heading" />
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} style={{ '--skeleton-index': i }} />
+        ))}
+      </div>
+    );
+  }
+
+  if (!data.length) {
+    return (
+      <div className="empty-state">
+        <img src={emptyParking} alt="" />
+        <strong>{emptyTitle}</strong>
+        <p>{emptyDescription}</p>
+        {emptyAction && (
+          <button className="empty-action" onClick={emptyAction}>
+            <Plus /> {emptyActionLabel}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="table-wrap">
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              {columns.map((c) => (
+                <th key={c.key}>{c.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const keyVal = row[rowKey];
+              const isSelected = selectedKey !== null && selectedKey !== undefined && keyVal === selectedKey;
+              const cls = [onRowClick ? 'clickable-row' : '', isSelected ? 'selected-row' : ''].filter(Boolean).join(' ');
+              return (
+                <tr
+                  key={keyVal}
+                  onClick={() => onRowClick?.(row)}
+                  className={cls || undefined}
+                  aria-selected={onRowClick ? isSelected : undefined}
+                  style={{ '--row-index': index }}
+                >
+                  {columns.map((c) => (
+                    <td key={c.key} data-label={c.label}>
+                      {c.render ? c.render(row) : (row[c.key] ?? '-')}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <footer className="pagination">
+        <span>
+          {data.length} bản ghi · Trang {page}/{pages}
+        </span>
+        <div>
+          <button disabled={page === 1} onClick={() => setPage((p) => p - 1)} aria-label="Trang trước">
+            <CaretLeft />
+          </button>
+          <button disabled={page === pages} onClick={() => setPage((p) => p + 1)} aria-label="Trang sau">
+            <CaretRight />
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+}

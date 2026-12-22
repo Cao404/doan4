@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import PageHeader from './PageHeader';
@@ -23,10 +23,13 @@ export default function ResourcePage({
   normalize = (x) => x,
   serialize = (x) => x,
   canDelete = true,
+  renderHero,
+  selectable = false,
 }) {
   const { items, loading, error, refresh } = useResource(loader);
   const toast = useToast();
   const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [values, setValues] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
@@ -36,6 +39,20 @@ export default function ResourcePage({
   const filtered = useMemo(
     () => items.filter((x) => searchText(x).toLowerCase().includes(query.toLowerCase())),
     [items, query, searchText],
+  );
+
+  useEffect(() => {
+    if (!selectable) return;
+    if (!filtered.length) {
+      setSelectedId(null);
+      return;
+    }
+    setSelectedId((prev) => (filtered.some((x) => x.id === prev) ? prev : filtered[0].id));
+  }, [filtered, selectable]);
+
+  const selected = useMemo(
+    () => (selectable ? filtered.find((x) => x.id === selectedId) || filtered[0] || null : null),
+    [filtered, selectedId, selectable],
   );
 
   const openNew = () => {
@@ -123,6 +140,14 @@ export default function ResourcePage({
           </Button>
         }
       />
+      {renderHero?.({
+        items,
+        filtered,
+        selected,
+        setSelected: (row) => setSelectedId(row?.id ?? null),
+        loading,
+        refresh,
+      })}
       <Toolbar query={query} onQuery={setQuery} />
       {error && (
         <div className="error-banner" role="alert">
@@ -142,7 +167,14 @@ export default function ResourcePage({
             </div>
             <span>{filtered.length} bản ghi</span>
           </header>
-          <DataTable columns={[...columns, actionColumn]} data={filtered} loading={loading} emptyAction={openNew} />
+          <DataTable
+            columns={[...columns, actionColumn]}
+            data={filtered}
+            loading={loading}
+            emptyAction={openNew}
+            onRowClick={selectable ? (row) => setSelectedId(row.id) : undefined}
+            selectedKey={selectable ? selected?.id : null}
+          />
         </div>
       </section>
       <FormDialog
