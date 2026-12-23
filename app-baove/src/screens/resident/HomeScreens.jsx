@@ -6,6 +6,7 @@ import Screen from '../../components/Screen';
 import { BottomDock, FadeSlideIn, LivePulseDot, ParkingPassCard3D } from '../../components/MotionUI';
 import { Card, Divider, EmptyState, ErrorState, Field, Loading, MenuRow, StatusBadge } from '../../components/UI';
 import { useAsync } from '../../hooks/useAsync';
+import { authApi } from '../../api/auth.api';
 import { residentApi } from '../../api/mobile.api';
 import { useAuth } from '../../store/AuthContext';
 import { COLORS, STATUS_LABELS } from '../../utils/constants';
@@ -235,6 +236,11 @@ export function ProfileScreen({ navigation }) {
   const [identityNumber, setIdentityNumber] = useState('');
   const [address, setAddress] = useState('');
   const [saving, setSaving] = useState(false);
+  const [changingPwd, setChangingPwd] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
 
   useEffect(() => {
     if (!p) return;
@@ -262,6 +268,26 @@ export function ProfileScreen({ navigation }) {
       Alert.alert('Không thể cập nhật', e.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const submitPassword = async () => {
+    if (!currentPassword) return Alert.alert('Thiếu thông tin', 'Vui lòng nhập mật khẩu hiện tại.');
+    if (newPassword.length < 8) return Alert.alert('Mật khẩu quá ngắn', 'Mật khẩu mới cần tối thiểu 8 ký tự.');
+    if (newPassword !== confirmPassword) return Alert.alert('Chưa khớp', 'Xác nhận mật khẩu mới không trùng khớp.');
+    if (currentPassword === newPassword) return Alert.alert('Mật khẩu trùng lặp', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    setPwdSaving(true);
+    try {
+      await authApi.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setChangingPwd(false);
+      Alert.alert('Đổi mật khẩu thành công', 'Mật khẩu đã được cập nhật và các phiên đăng nhập cũ đã bị thu hồi.');
+    } catch (e) {
+      Alert.alert('Không thể đổi mật khẩu', e.message);
+    } finally {
+      setPwdSaving(false);
     }
   };
 
@@ -308,7 +334,62 @@ export function ProfileScreen({ navigation }) {
                   onPress={() => setEditing(true)}
                 />
               ) : null}
+              {!changingPwd ? (
+                <Button
+                  style={{ marginTop: 10 }}
+                  variant="secondary"
+                  title="Đổi mật khẩu"
+                  icon="key-outline"
+                  onPress={() => setChangingPwd(true)}
+                />
+              ) : null}
             </Card>
+
+            {changingPwd ? (
+              <Card dark={!isResident}>
+                <Text style={[s.sectionTitle, !isResident && { color: '#f8fafc' }]}>Đổi mật khẩu tài khoản</Text>
+                <View style={{ gap: 12 }}>
+                  <Field
+                    dark={!isResident}
+                    label="MẬT KHẨU HIỆN TẠI"
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    secureTextEntry
+                    placeholder="Nhập mật khẩu hiện tại"
+                  />
+                  <Field
+                    dark={!isResident}
+                    label="MẬT KHẨU MỚI (≥ 8 KÝ TỰ)"
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    secureTextEntry
+                    placeholder="Nhập mật khẩu mới"
+                  />
+                  <Field
+                    dark={!isResident}
+                    label="XÁC NHẬN MẬT KHẨU MỚI"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry
+                    placeholder="Nhập lại mật khẩu mới"
+                  />
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Button
+                      style={{ flex: 1 }}
+                      variant="secondary"
+                      title="Hủy"
+                      onPress={() => {
+                        setChangingPwd(false);
+                        setCurrentPassword('');
+                        setNewPassword('');
+                        setConfirmPassword('');
+                      }}
+                    />
+                    <Button style={{ flex: 1 }} title="Cập nhật" loading={pwdSaving} onPress={submitPassword} />
+                  </View>
+                </View>
+              </Card>
+            ) : null}
 
             {isResident && editing ? (
               <Card>

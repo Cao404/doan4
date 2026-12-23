@@ -31,7 +31,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm `changePassword` trong `authApi.js`; thêm nút "Đổi mật khẩu" cạnh thông báo trên `Header.jsx` mở `FormDialog`, kiểm tra mật khẩu mới ≥ 8 ký tự và khớp xác nhận trước khi gọi API, báo toast thành công/lỗi rõ ràng.
   - **Commit gợi ý**: `feat(web-admin): thêm hộp thoại đổi mật khẩu trên thanh tiêu đề quản trị`
 
-- [ ] **Mục 5 — Chức năng đổi mật khẩu tại màn hình tài khoản `app-baove` & smoke test**
+- [x] **Mục 5 — Chức năng đổi mật khẩu tại màn hình tài khoản `app-baove` & smoke test** *(Hoàn thành: 2026-12-23)*
   - **Phạm vi**: `app-baove/src/api/auth.api.js`, `app-baove/src/screens/resident/HomeScreens.jsx`, `app-baove/tests/api-smoke.mjs`.
   - **Nội dung**: Thêm `authApi.changePassword` trong `auth.api.js`; thêm khu vực đổi mật khẩu trên `ProfileScreen` cho cả Cư dân và Bảo vệ; kiểm chứng API đổi mật khẩu (và đổi lại về mật khẩu gốc) trong `api-smoke.mjs`.
   - **Commit gợi ý**: `feat(app-baove): thêm chức năng đổi mật khẩu tại màn hình tài khoản và smoke test`

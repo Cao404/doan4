@@ -25,4 +25,17 @@ if (active) {
   const verified = await call('/parking/verify-qr', guard.accessToken, { method: 'POST', body: JSON.stringify({ qrToken: qr.token }) });
   if (verified.id !== active.id) throw new Error('QR trả về sai vé');
 }
-console.log(`MOBILE_API_SMOKE_OK: resident ${residentPaths.length} API, guard ${guardPaths.length} API${active ? ', QR thật đã xác thực' : ', seed không có vé ACTIVE để xác thực QR'}.`);
+const pwdUser = await login('guard2@parking.local');
+await call('/auth/change-password', pwdUser.accessToken, {
+  method: 'POST',
+  body: JSON.stringify({ currentPassword: password, newPassword: 'Parking@789' }),
+});
+const relogin = await call('/auth/login', null, {
+  method: 'POST',
+  body: JSON.stringify({ email: 'guard2@parking.local', password: 'Parking@789' }),
+});
+await call('/auth/change-password', relogin.accessToken, {
+  method: 'POST',
+  body: JSON.stringify({ currentPassword: 'Parking@789', newPassword: password }),
+});
+console.log(`MOBILE_API_SMOKE_OK: resident ${residentPaths.length} API, guard ${guardPaths.length} API, đổi mật khẩu OK${active ? ', QR thật đã xác thực' : ', seed không có vé ACTIVE để xác thực QR'}.`);

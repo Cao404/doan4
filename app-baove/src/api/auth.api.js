@@ -5,4 +5,6 @@ export const authApi = {
   login: (payload) => axios.post('/auth/login', payload),
   me: () => axios.get('/auth/me'),
   logout: (refreshToken) => axios.post('/auth/logout', { refreshToken }),
+  changePassword: (currentPassword, newPassword) =>
+    axios.post('/auth/change-password', { currentPassword, newPassword }),
 };
