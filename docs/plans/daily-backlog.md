@@ -26,7 +26,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Xác thực `currentPassword` bằng `bcrypt.compare`, yêu cầu `newPassword` dài 8–72 ký tự và khác mật khẩu cũ, băm cost 12, thu hồi toàn bộ `RefreshToken` đang mở trong cùng `prisma.$transaction`, ghi `AuditLog` (`USER_CHANGE_PASSWORD`), cập nhật Swagger và thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API đổi mật khẩu an toàn, thu hồi refresh token và test tích hợp`
 
-- [ ] **Mục 4 — Hộp thoại đổi mật khẩu trên thanh tiêu đề Web Admin**
+- [x] **Mục 4 — Hộp thoại đổi mật khẩu trên thanh tiêu đề Web Admin** *(Hoàn thành: 2026-12-23)*
   - **Phạm vi**: `web-admin/src/services/authApi.js`, `web-admin/src/components/layout/Header.jsx`.
   - **Nội dung**: Thêm `changePassword` trong `authApi.js`; thêm nút "Đổi mật khẩu" cạnh thông báo trên `Header.jsx` mở `FormDialog`, kiểm tra mật khẩu mới ≥ 8 ký tự và khớp xác nhận trước khi gọi API, báo toast thành công/lỗi rõ ràng.
   - **Commit gợi ý**: `feat(web-admin): thêm hộp thoại đổi mật khẩu trên thanh tiêu đề quản trị`
