@@ -21,7 +21,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Sơ đồ kiến trúc 3 tầng, sơ đồ ERD đủ 14 bảng đối chiếu `backend/prisma/schema.prisma`, sơ đồ Use Case 4 vai trò và 3 sơ đồ Sequence (Đăng ký–Duyệt–Thu tiền–Cấp QR; Quét QR vào/ra bãi; Xác minh xe ra–Hoàn tiền).
   - **Commit gợi ý**: `docs(architecture): bổ sung tài liệu kiến trúc 3 tầng, sơ đồ ERD, Use Case và Sequence`
 
-- [ ] **Mục 3 — API đổi mật khẩu an toàn (`POST /api/v1/auth/change-password`) + kiểm thử tích hợp**
+- [x] **Mục 3 — API đổi mật khẩu an toàn (`POST /api/v1/auth/change-password`) + kiểm thử tích hợp** *(Hoàn thành: 2026-12-23)*
   - **Phạm vi**: `backend/src/validators/schemas.ts`, `backend/src/services/auth.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/src/config/swagger.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Xác thực `currentPassword` bằng `bcrypt.compare`, yêu cầu `newPassword` dài 8–72 ký tự và khác mật khẩu cũ, băm cost 12, thu hồi toàn bộ `RefreshToken` đang mở trong cùng `prisma.$transaction`, ghi `AuditLog` (`USER_CHANGE_PASSWORD`), cập nhật Swagger và thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API đổi mật khẩu an toàn, thu hồi refresh token và test tích hợp`

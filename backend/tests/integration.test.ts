@@ -65,5 +65,26 @@ describe('Business exception audit',()=>{
   it('PRICE: chặn khoảng giá chồng lấn và giữ snapshot giá vé cũ',async()=>{const from=new Date(Date.now()-86400000).toISOString(),to=new Date(Date.now()+10*86400000).toISOString();const p1=await request(app).post('/api/v1/prices').set(auth(manager)).send({planId:plan,areaId:area,amount:130000,effectiveFrom:from,effectiveTo:to});expect(p1.status).toBe(201);const overlap=await request(app).post('/api/v1/prices').set(auth(manager)).send({planId:plan,areaId:area,amount:140000,effectiveFrom:new Date().toISOString(),effectiveTo:new Date(Date.now()+20*86400000).toISOString()});expect(overlap.body.errorCode).toBe('PRICE_PERIOD_OVERLAP');const ticket=await prisma.parkingTicket.findUniqueOrThrow({where:{id:ticketB}});expect(Number(ticket.price)).not.toBe(130000);});
   it('VIOLATION: unknown vehicle, duplicate request và resolve hai lần',async()=>{expect((await request(app).post('/api/v1/violations').set(auth(guard)).send({vehicleId:999999,type:'OTHER',description:'Không tồn tại'})).status).toBe(404);const requestId=`violation-${stamp}`;const first=await request(app).post('/api/v1/violations').set(auth(guard)).send({vehicleId:vehicleB,type:'OTHER',description:'Kiểm thử chống lặp',requestId});const retry=await request(app).post('/api/v1/violations').set(auth(guard)).send({vehicleId:vehicleB,type:'OTHER',description:'Kiểm thử chống lặp',requestId});expect(retry.body.data.id).toBe(first.body.data.id);expect((await request(app).patch(`/api/v1/violations/${first.body.data.id}/resolve`).set(auth(manager)).send({resolution:'Đã xử lý'})).status).toBe(200);expect((await request(app).patch(`/api/v1/violations/${first.body.data.id}/resolve`).set(auth(manager)).send({resolution:'Xử lý lần hai'})).body.errorCode).toBe('VIOLATION_ALREADY_RESOLVED');});
   it('CRON: reminder không trùng và xe gửi quá 24 giờ vẫn chiếm chỗ',async()=>{const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);tomorrow.setHours(12,0,0,0);await prisma.parkingTicket.update({where:{id:ticketB},data:{endDate:tomorrow}});const guardUser=await prisma.user.findUniqueOrThrow({where:{email:'guard1@parking.local'}});const stale=await prisma.parkingSession.create({data:{vehicleId:vehicleB,ticketId:ticketB,areaId:area,checkInGuardId:guardUser.id,checkInGate:'STALE',checkInAt:new Date(Date.now()-25*60*60*1000),status:'PARKING',openVehicleKey:`OPEN:${vehicleB}`}});await processTicketExpiry();await processTicketExpiry();expect(await prisma.notification.count({where:{dedupKey:`expiring:${ticketB}:1`}})).toBe(1);expect((await prisma.parkingSession.findUniqueOrThrow({where:{id:stale.id}})).status).toBe('PARKING');});
+  it('AUTH: đổi mật khẩu xác thực mật khẩu cũ, thu hồi refresh token và ghi audit',async()=>{
+    const login=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(login.status).toBe(200);
+    const {accessToken,refreshToken,user}=login.body.data;
+    const wrong=await request(app).post('/api/v1/auth/change-password').set(auth(accessToken)).send({currentPassword:'Wrong@123',newPassword:'Parking@456'});
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.errorCode).toBe('INVALID_CURRENT_PASSWORD');
+    const same=await request(app).post('/api/v1/auth/change-password').set(auth(accessToken)).send({currentPassword:'Parking@123',newPassword:'Parking@123'});
+    expect(same.status).toBe(400);
+    expect(same.body.errorCode).toBe('SAME_PASSWORD');
+    const changed=await request(app).post('/api/v1/auth/change-password').set(auth(accessToken)).send({currentPassword:'Parking@123',newPassword:'Parking@456'});
+    expect(changed.status).toBe(200);
+    expect(changed.body.data.revokedSessions).toBeGreaterThanOrEqual(1);
+    expect((await request(app).post('/api/v1/auth/refresh').send({refreshToken})).status).toBe(401);
+    expect((await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'})).status).toBe(401);
+    const reLogin=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@456'});
+    expect(reLogin.status).toBe(200);
+    expect(await prisma.auditLog.count({where:{entity:'User',entityId:String(user.id),action:'USER_CHANGE_PASSWORD'}})).toBeGreaterThanOrEqual(1);
+    const restored=await request(app).post('/api/v1/auth/change-password').set(auth(reLogin.body.data.accessToken)).send({currentPassword:'Parking@456',newPassword:'Parking@123'});
+    expect(restored.status).toBe(200);
+  });
   it('AUTHORIZATION/AUDIT: guard bị cấm approve, admin đọc được audit log',async()=>{expect((await request(app).patch(`/api/v1/registrations/${regB}/approve`).set(auth(guard))).status).toBe(403);const logs=await request(app).get('/api/v1/audit-logs').set(auth(admin));expect(logs.status).toBe(200);expect(logs.body.data.some((x:any)=>x.action==='PAYMENT_REFUNDED')).toBe(true);});
 });
