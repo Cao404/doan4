@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Bell, Key, List } from '@phosphor-icons/react';
+import { Bell, Devices, Key, List, SignOut } from '@phosphor-icons/react';
+import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
 import { Link, useLocation } from 'react-router-dom';
 import FormDialog from '../common/FormDialog';
 import { PAGE_META } from '../../constants/navigation';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
-import { changePassword } from '../../services/authApi';
+import { changePassword, getSessions, logoutAll } from '../../services/authApi';
 import { getNotifications } from '../../services/notificationApi';
+import { formatDate } from '../../utils/formatDate';
 
 const PASSWORD_FIELDS = [
   { key: 'currentPassword', label: 'Mật khẩu hiện tại', type: 'password', required: true, full: true },
@@ -16,19 +18,61 @@ const PASSWORD_FIELDS = [
 
 export default function Header({ onMenu }) {
   const { pathname } = useLocation();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const toast = useToast();
   const [unread, setUnread] = useState(0);
   const [pwdOpen, setPwdOpen] = useState(false);
   const [pwdValues, setPwdValues] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [pwdError, setPwdError] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
+  const [secOpen, setSecOpen] = useState(false);
+  const [sessionState, setSessionState] = useState({ activeCount: 0, sessions: [] });
+  const [secLoading, setSecLoading] = useState(false);
+  const [secBusy, setSecBusy] = useState(false);
+  const [secError, setSecError] = useState('');
 
   useEffect(() => {
     getNotifications()
       .then((items) => setUnread(items.filter((x) => !x.readAt).length))
       .catch(() => {});
   }, [pathname]);
+
+  const loadSessions = async () => {
+    setSecLoading(true);
+    setSecError('');
+    try {
+      const data = await getSessions();
+      setSessionState({
+        activeCount: data?.activeCount ?? data?.sessions?.length ?? 0,
+        sessions: Array.isArray(data?.sessions) ? data.sessions : [],
+      });
+    } catch (err) {
+      setSecError(err.message || 'Không tải được danh sách phiên đăng nhập.');
+    } finally {
+      setSecLoading(false);
+    }
+  };
+
+  const openSecurityDialog = () => {
+    setSecOpen(true);
+    loadSessions();
+  };
+
+  const handleLogoutAll = async () => {
+    setSecBusy(true);
+    setSecError('');
+    try {
+      const result = await logoutAll();
+      setSecOpen(false);
+      toast.success(`Đã thu hồi ${result?.revokedSessions ?? 0} phiên đăng nhập và đăng xuất tài khoản.`);
+      await signOut();
+    } catch (err) {
+      setSecError(err.message || 'Không thể đăng xuất mọi thiết bị.');
+      toast.error(err.message || 'Không thể đăng xuất mọi thiết bị.');
+    } finally {
+      setSecBusy(false);
+    }
+  };
 
   const openPasswordDialog = () => {
     setPwdValues({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -91,6 +135,15 @@ export default function Header({ onMenu }) {
           <button
             type="button"
             className="notification-button"
+            onClick={openSecurityDialog}
+            aria-label="Phiên đăng nhập và bảo mật"
+            title="Phiên đăng nhập & bảo mật"
+          >
+            <Devices />
+          </button>
+          <button
+            type="button"
+            className="notification-button"
             onClick={openPasswordDialog}
             aria-label="Đổi mật khẩu"
             title="Đổi mật khẩu"
@@ -108,6 +161,68 @@ export default function Header({ onMenu }) {
           <i>{user?.fullName?.trim().charAt(0) || 'A'}</i>
         </div>
       </header>
+      <Dialog open={secOpen} onOpenChange={(_, data) => !data.open && !secBusy && setSecOpen(false)}>
+        <DialogSurface className="form-dialog">
+          <DialogBody>
+            <DialogTitle>Phiên đăng nhập & bảo mật tài khoản</DialogTitle>
+            <DialogContent>
+              {secError && <div className="inline-error">{secError}</div>}
+              <p style={{ margin: '0 0 12px' }}>
+                Tài khoản <strong>{user?.email}</strong> hiện có{' '}
+                <strong>{secLoading ? '...' : sessionState.activeCount}</strong> phiên đăng nhập còn hiệu lực.
+              </p>
+              {secLoading ? (
+                <p>Đang tải danh sách phiên hoạt động...</p>
+              ) : sessionState.sessions.length === 0 ? (
+                <p>Không có phiên refresh token nào đang mở.</p>
+              ) : (
+                <div style={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 8 }}>
+                  {sessionState.sessions.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(148, 163, 184, 0.28)',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span>
+                        <strong>Phiên #{idx + 1}</strong> (ID {item.id})
+                      </span>
+                      <span style={{ textAlign: 'right' }}>
+                        Tạo: {formatDate(item.createdAt, true)}
+                        <br />
+                        Hết hạn: {formatDate(item.expiresAt, true)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button appearance="secondary" onClick={loadSessions} disabled={secLoading || secBusy}>
+                Làm mới
+              </Button>
+              <Button appearance="secondary" onClick={() => setSecOpen(false)} disabled={secBusy}>
+                Đóng
+              </Button>
+              <Button
+                appearance="primary"
+                className="danger-button"
+                icon={<SignOut size={16} />}
+                onClick={handleLogoutAll}
+                disabled={secBusy}
+              >
+                {secBusy ? 'Đang đăng xuất...' : 'Đăng xuất mọi thiết bị'}
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
       <FormDialog
         open={pwdOpen}
         title="Đổi mật khẩu tài khoản"

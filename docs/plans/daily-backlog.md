@@ -41,7 +41,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm `GET /api/v1/auth/sessions` (trả về số lượng và thời điểm tạo/hết hạn các `RefreshToken` chưa thu hồi, tuyệt đối không lộ `tokenHash`) và `POST /api/v1/auth/logout-all` (thu hồi toàn bộ refresh token của tài khoản hiện tại + ghi `AuditLog`). Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API xem phiên đăng nhập và đăng xuất mọi thiết bị`
 
-- [ ] **Mục 7 — Tích hợp quản lý phiên & đăng xuất mọi thiết bị trên Web Admin**
+- [x] **Mục 7 — Tích hợp quản lý phiên & đăng xuất mọi thiết bị trên Web Admin** *(Hoàn thành: 2026-12-24)*
   - **Phạm vi**: `web-admin/src/services/authApi.js`, `web-admin/src/components/layout/Header.jsx`.
   - **Nội dung**: Gọi `GET /api/v1/auth/sessions` và `POST /api/v1/auth/logout-all` từ menu/hộp thoại bảo mật tài khoản trên `Header.jsx`, cho phép quản trị viên thu hồi toàn bộ phiên đang đăng nhập trên thiết bị khác và đăng xuất ngay.
   - **Commit gợi ý**: `feat(web-admin): tích hợp xem số phiên hoạt động và đăng xuất mọi thiết bị`
