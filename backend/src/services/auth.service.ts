@@ -24,6 +24,24 @@ export const authService={
   async refresh(raw:string){const tokenHash=hashToken(raw),now=new Date();const row=await prisma.refreshToken.findUnique({where:{tokenHash},include:{user:{include:{resident:true}}}});if(!row||row.revokedAt||row.expiresAt<=now||row.user.status!=='ACTIVE'||(row.user.role==='RESIDENT'&&(!row.user.resident||row.user.resident.status!=='ACTIVE')))throw new AppError(401,'INVALID_REFRESH_TOKEN','Refresh token không hợp lệ, đã hết hạn hoặc đã bị thu hồi');const next=randomToken(),nextHash=hashToken(next);await prisma.$transaction(async tx=>{const claimed=await tx.refreshToken.updateMany({where:{id:row.id,revokedAt:null,expiresAt:{gt:now}},data:{revokedAt:now,replacedByHash:nextHash}});if(claimed.count!==1)throw new AppError(401,'REFRESH_TOKEN_REUSED','Refresh token đã được sử dụng hoặc thu hồi');await tx.refreshToken.create({data:{userId:row.userId,tokenHash:nextHash,expiresAt:new Date(Date.now()+env.REFRESH_TOKEN_EXPIRES_DAYS*86400000)}});});return{accessToken:access(row.user),refreshToken:next};},
   async logout(raw:string){await prisma.refreshToken.updateMany({where:{tokenHash:hashToken(raw),revokedAt:null},data:{revokedAt:new Date()}});},
   async me(id:number){const user=await userRepository.byId(id);if(!user)throw notFound('Tài khoản');return publicUser(user);},
+  async sessions(userId:number){
+    const now=new Date();
+    const sessions=await prisma.refreshToken.findMany({
+      where:{userId,revokedAt:null,expiresAt:{gt:now}},
+      select:{id:true,createdAt:true,expiresAt:true},
+      orderBy:{createdAt:'desc'}
+    });
+    return {activeCount:sessions.length,sessions};
+  },
+  async logoutAll(actor:{userId:number;role:'RESIDENT'|'GUARD'|'MANAGER'|'ADMIN'}){
+    const now=new Date();
+    const revokedSessions=await prisma.$transaction(async tx=>{
+      const revoked=await tx.refreshToken.updateMany({where:{userId:actor.userId,revokedAt:null},data:{revokedAt:now}});
+      await auditService.record(actor,{action:'USER_LOGOUT_ALL',entity:'User',entityId:actor.userId,metadata:{revokedSessions:revoked.count}},tx);
+      return revoked.count;
+    });
+    return {revokedSessions};
+  },
   async changePassword(actor:{userId:number;role:'RESIDENT'|'GUARD'|'MANAGER'|'ADMIN'},input:{currentPassword:string;newPassword:string}){
     const user=await prisma.user.findUnique({where:{id:actor.userId}});
     if(!user)throw notFound('Tài khoản');

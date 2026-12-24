@@ -86,5 +86,32 @@ describe('Business exception audit',()=>{
     const restored=await request(app).post('/api/v1/auth/change-password').set(auth(reLogin.body.data.accessToken)).send({currentPassword:'Parking@456',newPassword:'Parking@123'});
     expect(restored.status).toBe(200);
   });
+  it('AUTH: xem phiên đăng nhập hoạt động không lộ tokenHash và đăng xuất mọi thiết bị',async()=>{
+    const s1=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    const s2=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(s1.status).toBe(200);
+    expect(s2.status).toBe(200);
+    const list=await request(app).get('/api/v1/auth/sessions').set(auth(s1.body.data.accessToken));
+    expect(list.status).toBe(200);
+    expect(list.body.data.activeCount).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(list.body.data.sessions)).toBe(true);
+    for(const item of list.body.data.sessions){
+      expect(item.id).toBeTruthy();
+      expect(item.createdAt).toBeTruthy();
+      expect(item.expiresAt).toBeTruthy();
+      expect('tokenHash' in item).toBe(false);
+      expect('replacedByHash' in item).toBe(false);
+    }
+    const logoutAll=await request(app).post('/api/v1/auth/logout-all').set(auth(s1.body.data.accessToken));
+    expect(logoutAll.status).toBe(200);
+    expect(logoutAll.body.data.revokedSessions).toBeGreaterThanOrEqual(2);
+    const after=await request(app).get('/api/v1/auth/sessions').set(auth(s1.body.data.accessToken));
+    expect(after.status).toBe(200);
+    expect(after.body.data.activeCount).toBe(0);
+    expect(after.body.data.sessions).toHaveLength(0);
+    expect((await request(app).post('/api/v1/auth/refresh').send({refreshToken:s1.body.data.refreshToken})).status).toBe(401);
+    expect((await request(app).post('/api/v1/auth/refresh').send({refreshToken:s2.body.data.refreshToken})).status).toBe(401);
+    expect(await prisma.auditLog.count({where:{entity:'User',entityId:String(s1.body.data.user.id),action:'USER_LOGOUT_ALL'}})).toBeGreaterThanOrEqual(1);
+  });
   it('AUTHORIZATION/AUDIT: guard bị cấm approve, admin đọc được audit log',async()=>{expect((await request(app).patch(`/api/v1/registrations/${regB}/approve`).set(auth(guard))).status).toBe(403);const logs=await request(app).get('/api/v1/audit-logs').set(auth(admin));expect(logs.status).toBe(200);expect(logs.body.data.some((x:any)=>x.action==='PAYMENT_REFUNDED')).toBe(true);});
 });

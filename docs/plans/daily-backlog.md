@@ -36,7 +36,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm `authApi.changePassword` trong `auth.api.js`; thêm khu vực đổi mật khẩu trên `ProfileScreen` cho cả Cư dân và Bảo vệ; kiểm chứng API đổi mật khẩu (và đổi lại về mật khẩu gốc) trong `api-smoke.mjs`.
   - **Commit gợi ý**: `feat(app-baove): thêm chức năng đổi mật khẩu tại màn hình tài khoản và smoke test`
 
-- [ ] **Mục 6 — API danh sách phiên đăng nhập hoạt động & đăng xuất mọi thiết bị**
+- [x] **Mục 6 — API danh sách phiên đăng nhập hoạt động & đăng xuất mọi thiết bị** *(Hoàn thành: 2026-12-24)*
   - **Phạm vi**: `backend/src/services/auth.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/src/config/swagger.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Thêm `GET /api/v1/auth/sessions` (trả về số lượng và thời điểm tạo/hết hạn các `RefreshToken` chưa thu hồi, tuyệt đối không lộ `tokenHash`) và `POST /api/v1/auth/logout-all` (thu hồi toàn bộ refresh token của tài khoản hiện tại + ghi `AuditLog`). Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API xem phiên đăng nhập và đăng xuất mọi thiết bị`
