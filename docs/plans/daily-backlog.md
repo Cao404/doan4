@@ -56,7 +56,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Cho phép người dùng đang đăng nhập cập nhật `fullName` và `phone` của chính mình (kiểm tra trùng `phone` trả 409, không cho tự đổi `role`/`status`, ghi `AuditLog`). Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API tự cập nhật hồ sơ cá nhân PATCH /auth/me và test`
 
-- [ ] **Mục 10 — Hộp thoại cập nhật hồ sơ cá nhân cho nhân sự trên Web Admin**
+- [x] **Mục 10 — Hộp thoại cập nhật hồ sơ cá nhân cho nhân sự trên Web Admin** *(Hoàn thành: 2026-12-24)*
   - **Phạm vi**: `web-admin/src/services/authApi.js`, `web-admin/src/context/AuthContext.jsx`, `web-admin/src/components/layout/Header.jsx`.
   - **Nội dung**: Thêm `updateProfile` trong `authApi.js` và hộp thoại cập nhật họ tên/SĐT cho tài khoản quản trị đang đăng nhập trên `Header.jsx`, đồng bộ lại `user` trong `AuthContext`.
   - **Commit gợi ý**: `feat(web-admin): thêm hộp thoại cập nhật thông tin cá nhân tài khoản quản trị`

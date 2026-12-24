@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, Devices, Key, List, SignOut } from '@phosphor-icons/react';
+import { Bell, Devices, Key, List, SignOut, User } from '@phosphor-icons/react';
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
 import { Link, useLocation } from 'react-router-dom';
 import FormDialog from '../common/FormDialog';
@@ -16,11 +16,20 @@ const PASSWORD_FIELDS = [
   { key: 'confirmPassword', label: 'Xác nhận mật khẩu mới', type: 'password', required: true, full: true },
 ];
 
+const PROFILE_FIELDS = [
+  { key: 'fullName', label: 'Họ và tên', required: true, full: true },
+  { key: 'phone', label: 'Số điện thoại', required: false, full: true },
+];
+
 export default function Header({ onMenu }) {
   const { pathname } = useLocation();
-  const { user, signOut } = useAuth();
+  const { user, signOut, updateProfile } = useAuth();
   const toast = useToast();
   const [unread, setUnread] = useState(0);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileValues, setProfileValues] = useState({ fullName: '', phone: '' });
+  const [profileError, setProfileError] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const [pwdValues, setPwdValues] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [pwdError, setPwdError] = useState('');
@@ -80,6 +89,38 @@ export default function Header({ onMenu }) {
     setPwdOpen(true);
   };
 
+  const openProfileDialog = () => {
+    setProfileValues({ fullName: user?.fullName || '', phone: user?.phone || '' });
+    setProfileError('');
+    setProfileOpen(true);
+  };
+
+  const submitProfile = async (e) => {
+    e.preventDefault();
+    setProfileError('');
+    const fullName = (profileValues.fullName || '').trim();
+    const phone = (profileValues.phone || '').trim();
+    if (fullName.length < 2) {
+      setProfileError('Họ và tên phải có tối thiểu 2 ký tự.');
+      return;
+    }
+    if (phone && (phone.length < 8 || phone.length > 20)) {
+      setProfileError('Số điện thoại phải từ 8 đến 20 ký tự.');
+      return;
+    }
+    setProfileBusy(true);
+    try {
+      await updateProfile({ fullName, phone: phone || null });
+      setProfileOpen(false);
+      toast.success('Đã cập nhật thông tin cá nhân.');
+    } catch (err) {
+      setProfileError(err.message);
+      toast.error(err.message);
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
   const submitPassword = async (e) => {
     e.preventDefault();
     setPwdError('');
@@ -132,6 +173,15 @@ export default function Header({ onMenu }) {
               year: 'numeric',
             }).format(new Date())}
           </time>
+          <button
+            type="button"
+            className="notification-button"
+            onClick={openProfileDialog}
+            aria-label="Cập nhật hồ sơ cá nhân"
+            title="Cập nhật hồ sơ cá nhân"
+          >
+            <User />
+          </button>
           <button
             type="button"
             className="notification-button"
@@ -223,6 +273,18 @@ export default function Header({ onMenu }) {
           </DialogBody>
         </DialogSurface>
       </Dialog>
+      <FormDialog
+        open={profileOpen}
+        title="Cập nhật hồ sơ cá nhân"
+        submitLabel="Lưu hồ sơ"
+        fields={PROFILE_FIELDS}
+        values={profileValues}
+        setValues={setProfileValues}
+        onSubmit={submitProfile}
+        onClose={() => setProfileOpen(false)}
+        busy={profileBusy}
+        error={profileError}
+      />
       <FormDialog
         open={pwdOpen}
         title="Đổi mật khẩu tài khoản"

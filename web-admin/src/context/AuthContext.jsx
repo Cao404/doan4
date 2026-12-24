@@ -52,6 +52,13 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const updateProfile = useCallback(async (payload) => {
+    const updated = await authApi.updateProfile(payload);
+    localStorage.setItem('parking_user', JSON.stringify(updated));
+    setUser(updated);
+    return updated;
+  }, []);
+
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
@@ -88,8 +95,9 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user && ADMIN_ROLES.includes(user.role)),
       signIn,
       signOut,
+      updateProfile,
     }),
-    [user, loading, signIn, signOut],
+    [user, loading, signIn, signOut, updateProfile],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
