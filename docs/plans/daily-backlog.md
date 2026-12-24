@@ -51,7 +51,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Hiển thị số phiên đăng nhập đang hoạt động (gọi `GET /api/v1/auth/sessions`) và bổ sung nút "Đăng xuất mọi thiết bị" (có hộp thoại xác nhận) gọi `POST /api/v1/auth/logout-all` trước khi xóa phiên cục bộ.
   - **Commit gợi ý**: `feat(app-baove): bổ sung hiển thị phiên hoạt động và đăng xuất mọi thiết bị`
 
-- [ ] **Mục 9 — API cập nhật hồ sơ cá nhân tài khoản đang đăng nhập (`PATCH /api/v1/auth/me`)**
+- [x] **Mục 9 — API cập nhật hồ sơ cá nhân tài khoản đang đăng nhập (`PATCH /api/v1/auth/me`)** *(Hoàn thành: 2026-12-24)*
   - **Phạm vi**: `backend/src/validators/schemas.ts`, `backend/src/services/auth.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/src/config/swagger.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Cho phép người dùng đang đăng nhập cập nhật `fullName` và `phone` của chính mình (kiểm tra trùng `phone` trả 409, không cho tự đổi `role`/`status`, ghi `AuditLog`). Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API tự cập nhật hồ sơ cá nhân PATCH /auth/me và test`

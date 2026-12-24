@@ -1,5 +1,5 @@
 const operations:Record<string,string[]>= {
-  '/auth/register':['post'],'/auth/login':['post'],'/auth/refresh':['post'],'/auth/logout':['post'],'/auth/me':['get'],'/auth/sessions':['get'],'/auth/logout-all':['post'],'/auth/change-password':['post'],
+  '/auth/register':['post'],'/auth/login':['post'],'/auth/refresh':['post'],'/auth/logout':['post'],'/auth/me':['get','patch'],'/auth/sessions':['get'],'/auth/logout-all':['post'],'/auth/change-password':['post'],
   '/users':['get','post'],'/users/{id}':['patch'],
   '/residents':['get','post'],'/residents/{id}':['get','patch','delete'],'/apartments':['get','post'],'/apartments/{id}':['get','patch','delete'],
   '/vehicles':['get','post'],'/vehicles/{id}':['get','patch','delete'],'/plans':['get','post'],'/plans/{id}':['get','patch','delete'],'/areas':['get','post'],'/areas/{id}':['get','patch','delete'],'/prices':['get','post'],'/prices/{id}':['get','patch','delete'],

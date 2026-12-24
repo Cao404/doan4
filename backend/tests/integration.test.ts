@@ -113,5 +113,24 @@ describe('Business exception audit',()=>{
     expect((await request(app).post('/api/v1/auth/refresh').send({refreshToken:s2.body.data.refreshToken})).status).toBe(401);
     expect(await prisma.auditLog.count({where:{entity:'User',entityId:String(s1.body.data.user.id),action:'USER_LOGOUT_ALL'}})).toBeGreaterThanOrEqual(1);
   });
+  it('AUTH: tự cập nhật hồ sơ PATCH /auth/me kiểm tra trùng SĐT và chặn đổi role/status',async()=>{
+    const login=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(login.status).toBe(200);
+    const {accessToken,user}=login.body.data;
+    const otherUser=await prisma.user.findFirstOrThrow({where:{id:{not:user.id},phone:{not:null}}});
+    const dupPhone=await request(app).patch('/api/v1/auth/me').set(auth(accessToken)).send({phone:otherUser.phone});
+    expect(dupPhone.status).toBe(409);
+    expect(dupPhone.body.errorCode).toBe('PHONE_EXISTS');
+    const forbiddenFields=await request(app).patch('/api/v1/auth/me').set(auth(accessToken)).send({role:'ADMIN',status:'LOCKED'});
+    expect(forbiddenFields.status).toBe(422);
+    const updated=await request(app).patch('/api/v1/auth/me').set(auth(accessToken)).send({fullName:'Cư dân 5 Đã Cập Nhật'});
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.fullName).toBe('Cư dân 5 Đã Cập Nhật');
+    expect(updated.body.data.role).toBe('RESIDENT');
+    expect(updated.body.data.status).toBe('ACTIVE');
+    expect(await prisma.auditLog.count({where:{entity:'User',entityId:String(user.id),action:'USER_UPDATE_PROFILE'}})).toBeGreaterThanOrEqual(1);
+    const reverted=await request(app).patch('/api/v1/auth/me').set(auth(accessToken)).send({fullName:user.fullName});
+    expect(reverted.status).toBe(200);
+  });
   it('AUTHORIZATION/AUDIT: guard bị cấm approve, admin đọc được audit log',async()=>{expect((await request(app).patch(`/api/v1/registrations/${regB}/approve`).set(auth(guard))).status).toBe(403);const logs=await request(app).get('/api/v1/audit-logs').set(auth(admin));expect(logs.status).toBe(200);expect(logs.body.data.some((x:any)=>x.action==='PAYMENT_REFUNDED')).toBe(true);});
 });
