@@ -241,6 +241,24 @@ export function ProfileScreen({ navigation }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwdSaving, setPwdSaving] = useState(false);
+  const [activeSessions, setActiveSessions] = useState(null);
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    authApi
+      .sessions()
+      .then((res) => {
+        if (!active) return;
+        setActiveSessions(res?.activeCount ?? res?.sessions?.length ?? 0);
+      })
+      .catch(() => {
+        if (active) setActiveSessions(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
 
   useEffect(() => {
     if (!p) return;
@@ -283,12 +301,42 @@ export function ProfileScreen({ navigation }) {
       setNewPassword('');
       setConfirmPassword('');
       setChangingPwd(false);
+      setActiveSessions(0);
       Alert.alert('Đổi mật khẩu thành công', 'Mật khẩu đã được cập nhật và các phiên đăng nhập cũ đã bị thu hồi.');
     } catch (e) {
       Alert.alert('Không thể đổi mật khẩu', e.message);
     } finally {
       setPwdSaving(false);
     }
+  };
+
+  const confirmLogoutAll = () => {
+    Alert.alert(
+      'Đăng xuất mọi thiết bị?',
+      'Toàn bộ phiên đăng nhập trên thiết bị này và các thiết bị khác sẽ bị thu hồi ngay.',
+      [
+        { text: 'Ở lại', style: 'cancel' },
+        {
+          text: 'Đăng xuất tất cả',
+          style: 'destructive',
+          onPress: async () => {
+            setLoggingOutAll(true);
+            try {
+              await authApi.logoutAll();
+            } catch (e) {
+              setLoggingOutAll(false);
+              Alert.alert('Không thể thu hồi phiên', e.message);
+              return;
+            }
+            try {
+              await logout();
+            } finally {
+              setLoggingOutAll(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const guardDock = [
@@ -322,6 +370,10 @@ export function ProfileScreen({ navigation }) {
               <Divider />
               <Meta label="Vai trò" value={isResident ? 'Cư dân' : 'Bảo vệ'} />
               <Meta label="Điện thoại" value={p.user?.phone || user.phone || '-'} />
+              <Meta
+                label="Phiên hoạt động"
+                value={activeSessions === null ? 'Đang kiểm tra...' : `${activeSessions} thiết bị`}
+              />
               {p.residentCode ? <Meta label="Mã cư dân" value={p.residentCode} /> : null}
               {isResident ? <Meta label="CCCD" value={p.identityNumber || '-'} /> : null}
               {isResident ? <Meta label="Địa chỉ" value={p.address || '-'} /> : null}
@@ -425,6 +477,15 @@ export function ProfileScreen({ navigation }) {
             ) : null}
 
             <Button
+              title="Đăng xuất mọi thiết bị"
+              variant="secondary"
+              icon="shield-checkmark-outline"
+              loading={loggingOutAll}
+              onPress={confirmLogoutAll}
+            />
+
+            <Button
+              style={{ marginTop: 10 }}
               title="Đăng xuất"
               variant="secondary"
               icon="log-out-outline"

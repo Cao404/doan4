@@ -46,7 +46,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Gọi `GET /api/v1/auth/sessions` và `POST /api/v1/auth/logout-all` từ menu/hộp thoại bảo mật tài khoản trên `Header.jsx`, cho phép quản trị viên thu hồi toàn bộ phiên đang đăng nhập trên thiết bị khác và đăng xuất ngay.
   - **Commit gợi ý**: `feat(web-admin): tích hợp xem số phiên hoạt động và đăng xuất mọi thiết bị`
 
-- [ ] **Mục 8 — Nút đăng xuất mọi thiết bị trên `ProfileScreen` ứng dụng di động**
+- [x] **Mục 8 — Nút đăng xuất mọi thiết bị trên `ProfileScreen` ứng dụng di động** *(Hoàn thành: 2026-12-24)*
   - **Phạm vi**: `app-baove/src/api/auth.api.js`, `app-baove/src/screens/resident/HomeScreens.jsx`.
   - **Nội dung**: Hiển thị số phiên đăng nhập đang hoạt động (gọi `GET /api/v1/auth/sessions`) và bổ sung nút "Đăng xuất mọi thiết bị" (có hộp thoại xác nhận) gọi `POST /api/v1/auth/logout-all` trước khi xóa phiên cục bộ.
   - **Commit gợi ý**: `feat(app-baove): bổ sung hiển thị phiên hoạt động và đăng xuất mọi thiết bị`
