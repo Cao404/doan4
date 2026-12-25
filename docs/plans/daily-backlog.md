@@ -80,7 +80,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm nút "Xuất CSV" sử dụng `exportCsv` xuất danh sách lượt vào/ra theo bộ lọc hiện tại (Mã lượt, Biển số, Bãi xe, Cổng vào/ra, Giờ vào/ra, Trạng thái, Ghi chú).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV đối soát tại trang lượt ra vào`
 
-- [ ] **Mục 14 — Xuất CSV đối soát cho giao dịch Thanh toán (`Payments`)**
+- [x] **Mục 14 — Xuất CSV đối soát cho giao dịch Thanh toán (`Payments`)** *(Hoàn thành: 2026-12-25)*
   - **Phạm vi**: `web-admin/src/pages/Payments/index.jsx`.
   - **Nội dung**: Thêm nút "Xuất CSV" xuất các giao dịch thu tiền/hoàn tiền theo bộ lọc hiện tại (Mã thanh toán, Biển số, Cư dân, Số tiền, Phương thức, Trạng thái, Thời điểm thu).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV đối soát giao dịch tại trang thanh toán`

@@ -6,7 +6,7 @@ import { auditService } from './audit.service.js';
 import { notificationService } from './notification.service.js';
 import { openSessionWhere, cancelUnpaidRenewals, assertEligible, lockRegistration, transactionOptions } from './business-rules.js';
 
-const include = { registration: { include: { vehicle: true, resident: true, plan: true, previousTicket: true } }, ticket: true, confirmedBy: { select: { fullName: true } } };
+const include = { registration: { include: { vehicle: true, resident: { include: { user: { select: { fullName: true } } } }, plan: true, previousTicket: true } }, ticket: true, confirmedBy: { select: { fullName: true } } };
 const assertAccess = (auth: any, residentId: number) => {
   if (auth.role === 'RESIDENT' && auth.residentId === residentId) return;
   if (['MANAGER', 'ADMIN'].includes(auth.role)) return;

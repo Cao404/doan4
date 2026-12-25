@@ -10,6 +10,7 @@ const pages = {
   Apartments: lazy(() => import('../pages/Apartments')),
   Vehicles: lazy(() => import('../pages/Vehicles')),
   Registrations: lazy(() => import('../pages/Registrations')),
+  Payments: lazy(() => import('../pages/Payments')),
   Tickets: lazy(() => import('../pages/Tickets')),
   ParkingAreas: lazy(() => import('../pages/ParkingAreas')),
   Pricing: lazy(() => import('../pages/Pricing')),
@@ -46,6 +47,7 @@ export default function AppRoutes() {
           <Route path="apartments" element={<pages.Apartments />} />
           <Route path="vehicles" element={<pages.Vehicles />} />
           <Route path="registrations" element={<pages.Registrations />} />
+          <Route path="payments" element={<pages.Payments />} />
           <Route path="parking-tickets" element={<pages.Tickets />} />
           <Route path="parking-areas" element={<pages.ParkingAreas />} />
           <Route path="pricing" element={<pages.Pricing />} />

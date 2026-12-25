@@ -12,6 +12,7 @@ import {
   ChartLineUp,
   IdentificationCard,
   CurrencyCircleDollar,
+  Receipt,
   Fingerprint,
 } from '@phosphor-icons/react';
 
@@ -21,6 +22,7 @@ export const NAV_ITEMS = [
   { to: '/apartments', label: 'Căn hộ', icon: Buildings },
   { to: '/vehicles', label: 'Phương tiện', icon: Car },
   { to: '/registrations', label: 'Đăng ký gửi xe', icon: ClipboardText },
+  { to: '/payments', label: 'Thanh toán', icon: Receipt },
   { to: '/parking-tickets', label: 'Vé tháng', icon: Ticket },
   { to: '/parking-areas', label: 'Bãi xe', icon: Parking },
   { to: '/pricing', label: 'Bảng giá', icon: CurrencyCircleDollar },

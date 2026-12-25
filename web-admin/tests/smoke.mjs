@@ -25,6 +25,7 @@ try {
     'apartments',
     'vehicles',
     'registrations',
+    'payments',
     'parking-tickets',
     'parking-areas',
     'pricing',

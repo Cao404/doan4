@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 
 const GROUPS = [
   ['Tổng quan', ['/dashboard']],
-  ['Quản lý', ['/residents', '/apartments', '/vehicles', '/registrations', '/parking-tickets']],
+  ['Quản lý', ['/residents', '/apartments', '/vehicles', '/registrations', '/payments', '/parking-tickets']],
   ['Vận hành', ['/parking-areas', '/pricing', '/parking-sessions', '/violations']],
   ['Hệ thống', ['/notifications', '/reports', '/staff', '/audit-logs']],
 ];
