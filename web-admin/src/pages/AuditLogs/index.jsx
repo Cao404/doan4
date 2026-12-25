@@ -1,5 +1,6 @@
 import { lazy, useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
+import { DownloadSimple } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
@@ -7,7 +8,9 @@ import StatusBadge from '../../components/common/StatusBadge';
 import Scene3DLoader from '../../components/three/Scene3DLoader';
 import { useResource } from '../../hooks/useResource';
 import { getAuditLogs } from '../../services/auditApi';
+import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
+import { exportCsv, getCsvDateSuffix } from '../../utils/exportCsv';
 
 const AuditLedger3D = lazy(() => import('../../components/three/AuditLedger3D'));
 
@@ -15,6 +18,7 @@ const ENTITIES = ['ALL', 'ParkingRegistration', 'Payment', 'ParkingTicket', 'Par
 
 export default function AuditLogs() {
   const { items, loading, error, refresh } = useResource(getAuditLogs);
+  const toast = useToast();
   const [query, setQuery] = useState('');
   const [entity, setEntity] = useState('ALL');
   const [focusedId, setFocusedId] = useState(null);
@@ -70,15 +74,36 @@ export default function AuditLogs() {
     { key: 'reason', label: 'Lý do / Ghi chú', render: (r) => <span className="truncate-cell">{r.reason || '-'}</span> },
   ];
 
+  const handleExportCsv = () => {
+    const rows = [
+      ['Thời điểm', 'Người thao tác', 'Vai trò', 'Hành động', 'Đối tượng', 'Lý do'],
+      ...filtered.map((r) => [
+        formatDate(r.createdAt, true),
+        r.actor?.fullName ? `${r.actor.fullName}${r.actor.email ? ` (${r.actor.email})` : ''}` : 'Hệ thống / Cron',
+        r.actorRole,
+        r.action,
+        `${r.entity} #${r.entityId}`,
+        r.reason || '',
+      ]),
+    ];
+    exportCsv(`nhat-ky-kiem-toan-${getCsvDateSuffix()}.csv`, rows);
+    toast.success(`Đã xuất ${filtered.length} bản ghi kiểm toán ra tệp CSV.`);
+  };
+
   return (
     <div className="page-stack">
       <PageHeader
         title="Nhật ký kiểm toán"
         description="Theo dõi tối đa 500 thao tác nghiệp vụ quan trọng gần nhất do nhân sự và hệ thống tự động thực hiện."
         actions={
-          <Button appearance="secondary" onClick={refresh}>
-            Làm mới
-          </Button>
+          <>
+            <Button appearance="secondary" icon={<DownloadSimple />} onClick={handleExportCsv} disabled={loading || !filtered.length}>
+              Xuất CSV
+            </Button>
+            <Button appearance="secondary" onClick={refresh}>
+              Làm mới
+            </Button>
+          </>
         }
       />
       <Scene3DLoader label="Đang tải chuỗi khối kiểm toán 3D...">

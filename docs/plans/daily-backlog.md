@@ -70,7 +70,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Tạo module `exportCsv(filename, rows)` thêm BOM `\uFEFF`, chuẩn hóa dấu ngoặc kép, và thêm tiền tố an toàn `'` cho các ô chuỗi bắt đầu bằng `=`, `+`, `-`, `@`, `\t`, `\r`. Thay thế hàm xuất CSV nội tuyến trong `Reports/index.jsx`.
   - **Commit gợi ý**: `refactor(web-admin): tách tiện ích xuất CSV an toàn chống formula injection`
 
-- [ ] **Mục 12 — Xuất CSV đối soát cho Nhật ký kiểm toán (`AuditLogs`)**
+- [x] **Mục 12 — Xuất CSV đối soát cho Nhật ký kiểm toán (`AuditLogs`)** *(Hoàn thành: 2026-12-25)*
   - **Phạm vi**: `web-admin/src/pages/AuditLogs/index.jsx`.
   - **Nội dung**: Thêm nút "Xuất CSV" sử dụng `exportCsv` xuất đúng danh sách bản ghi kiểm toán đang lọc (Thời điểm, Người thao tác, Vai trò, Hành động, Đối tượng, Lý do).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV đối soát tại trang nhật ký kiểm toán`
