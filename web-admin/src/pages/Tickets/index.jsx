@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button, Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
-import { Lock, LockOpen, QrCode, ShieldWarning, X, XCircle } from '@phosphor-icons/react';
+import { DownloadSimple, Lock, LockOpen, QrCode, ShieldWarning, X, XCircle } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
@@ -13,6 +13,16 @@ import { cancelTicket, getTicketQr, getTickets, lockTicket, unlockTicket, regene
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { exportCsv, getCsvDateSuffix } from '../../utils/exportCsv';
+
+const TICKET_STATUS_LABEL = {
+  PENDING: 'Chờ hiệu lực',
+  ACTIVE: 'Đang hoạt động',
+  EXPIRED: 'Hết hạn',
+  LOCKED: 'Đã khóa',
+  CANCELLED: 'Đã hủy',
+  REVOKED: 'Đã thu hồi',
+};
 
 export default function Tickets() {
   const { items, loading, error, refresh } = useResource(getTickets);
@@ -63,6 +73,25 @@ export default function Tickets() {
       setQr(null);
       toast.error(err.message);
     }
+  };
+
+  const handleExportCsv = () => {
+    const rows = [
+      ['Mã vé', 'Biển số', 'Cư dân', 'Bãi xe', 'Gói', 'Hiệu lực từ', 'Hiệu lực đến', 'Giá vé (VND)', 'Trạng thái'],
+      ...filtered.map((r) => [
+        r.ticketCode,
+        r.vehicle?.licensePlate || '',
+        r.vehicle?.resident?.user?.fullName || '',
+        r.area?.name || '',
+        r.plan?.name || '',
+        formatDate(r.startDate),
+        formatDate(r.endDate),
+        Number(r.price || 0),
+        TICKET_STATUS_LABEL[r.status] || r.status,
+      ]),
+    ];
+    exportCsv(`danh-sach-ve-thang-${getCsvDateSuffix()}.csv`, rows);
+    toast.success(`Đã xuất ${filtered.length} vé tháng ra tệp CSV.`);
   };
 
   const columns = [
@@ -152,6 +181,11 @@ export default function Tickets() {
       <PageHeader
         title="Vé tháng"
         description="Vé luôn gắn với phương tiện; theo dõi hiệu lực, thẻ QR 3D, khóa xác minh tranh chấp và cấp lại mã."
+        actions={
+          <Button appearance="secondary" icon={<DownloadSimple />} onClick={handleExportCsv} disabled={loading || !filtered.length}>
+            Xuất CSV
+          </Button>
+        }
       />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm mã vé, biển số, cư dân">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>

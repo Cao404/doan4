@@ -85,7 +85,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm nút "Xuất CSV" xuất các giao dịch thu tiền/hoàn tiền theo bộ lọc hiện tại (Mã thanh toán, Biển số, Cư dân, Số tiền, Phương thức, Trạng thái, Thời điểm thu).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV đối soát giao dịch tại trang thanh toán`
 
-- [ ] **Mục 15 — Xuất CSV danh sách Vé tháng (`Tickets`)**
+- [x] **Mục 15 — Xuất CSV danh sách Vé tháng (`Tickets`)** *(Hoàn thành: 2026-12-25)*
   - **Phạm vi**: `web-admin/src/pages/Tickets/index.jsx`.
   - **Nội dung**: Thêm nút "Xuất CSV" xuất danh sách vé tháng đang hiển thị (Mã vé, Biển số, Cư dân, Bãi xe, Gói, Hiệu lực từ/đến, Giá vé, Trạng thái).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV danh sách vé tháng theo bộ lọc`
