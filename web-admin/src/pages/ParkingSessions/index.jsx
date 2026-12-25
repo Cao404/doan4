@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
-import { PencilSimple } from '@phosphor-icons/react';
+import { DownloadSimple, PencilSimple } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
@@ -11,6 +11,7 @@ import { useResource } from '../../hooks/useResource';
 import { getSessions, manualCheckout, correctSession } from '../../services/sessionApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
+import { exportCsv, getCsvDateSuffix } from '../../utils/exportCsv';
 
 export default function ParkingSessions() {
   const { items, loading, error, refresh } = useResource(getSessions);
@@ -89,6 +90,31 @@ export default function ParkingSessions() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    const statusLabel = (row) => {
+      if (row.status === 'PARKING') return 'Đang trong bãi';
+      if (row.status === 'COMPLETED') return 'Đã ra';
+      return row.checkOutAt ? 'Ra qua xác minh' : 'Cần xác minh giờ ra';
+    };
+    const rows = [
+      ['Mã lượt', 'Biển số', 'Mã vé', 'Bãi xe', 'Cổng vào', 'Giờ vào', 'Cổng ra', 'Giờ ra', 'Trạng thái', 'Ghi chú'],
+      ...filtered.map((r) => [
+        r.id,
+        r.vehicle?.licensePlate || '',
+        r.ticket?.ticketCode || '',
+        r.area?.name || '',
+        r.checkInGate || '',
+        formatDate(r.checkInAt, true),
+        r.checkOutGate || '',
+        r.checkOutAt ? formatDate(r.checkOutAt, true) : '',
+        statusLabel(r),
+        r.abnormalReason || '',
+      ]),
+    ];
+    exportCsv(`luot-ra-vao-${getCsvDateSuffix()}.csv`, rows);
+    toast.success(`Đã xuất ${filtered.length} lượt ra vào ra tệp CSV.`);
   };
 
   const columns = [
@@ -173,6 +199,11 @@ export default function ParkingSessions() {
       <PageHeader
         title="Lượt ra vào"
         description="Xe gửi qua đêm vẫn chiếm chỗ. Chỉ đóng lượt sau khi xác minh xe thực tế đã ra; lượt đã đóng có thể hiệu chỉnh kèm nhật ký kiểm toán."
+        actions={
+          <Button appearance="secondary" icon={<DownloadSimple />} onClick={handleExportCsv} disabled={loading || !filtered.length}>
+            Xuất CSV
+          </Button>
+        }
       />
       <GateFlow3D sessions={items} />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm biển số, mã vé, khu vực">

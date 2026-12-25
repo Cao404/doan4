@@ -75,7 +75,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm nút "Xuất CSV" sử dụng `exportCsv` xuất đúng danh sách bản ghi kiểm toán đang lọc (Thời điểm, Người thao tác, Vai trò, Hành động, Đối tượng, Lý do).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV đối soát tại trang nhật ký kiểm toán`
 
-- [ ] **Mục 13 — Xuất CSV đối soát cho danh sách Lượt ra vào (`ParkingSessions`)**
+- [x] **Mục 13 — Xuất CSV đối soát cho danh sách Lượt ra vào (`ParkingSessions`)** *(Hoàn thành: 2026-12-25)*
   - **Phạm vi**: `web-admin/src/pages/ParkingSessions/index.jsx`.
   - **Nội dung**: Thêm nút "Xuất CSV" sử dụng `exportCsv` xuất danh sách lượt vào/ra theo bộ lọc hiện tại (Mã lượt, Biển số, Bãi xe, Cổng vào/ra, Giờ vào/ra, Trạng thái, Ghi chú).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV đối soát tại trang lượt ra vào`
