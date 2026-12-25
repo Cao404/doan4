@@ -5,6 +5,7 @@ import PageHeader from '../../components/common/PageHeader';
 import Scene3DLoader from '../../components/three/Scene3DLoader';
 import { getDashboard, getParking, getRevenue, getViolationReport } from '../../services/reportApi';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { exportCsv as downloadCsv, getCsvDateSuffix } from '../../utils/exportCsv';
 
 const ReportAnalytics3D = lazy(() => import('../../components/three/ReportAnalytics3D'));
 
@@ -97,13 +98,7 @@ export default function Reports() {
       ['VI PHẠM', 'Trạng thái', 'Số lượng'],
       ...data.violations.map((v) => [TYPE_LABEL[v.type] || v.type, v.status === 'OPEN' ? 'Chưa xử lý' : 'Đã xử lý', v._count]),
     ];
-    const csv = `\uFEFF${rows.map((r) => r.map((c) => `"${String(c ?? '').replaceAll('"', '""')}"`).join(',')).join('\n')}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bao-cao-gui-xe-${todayVN()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`bao-cao-gui-xe-${getCsvDateSuffix()}.csv`, rows);
   };
 
   return (

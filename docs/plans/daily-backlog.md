@@ -65,7 +65,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
 
 ## Đợt 2 (Mục 11–20): Đối soát dữ liệu, CSV an toàn & Nhật ký kiểm toán nâng cao
 
-- [ ] **Mục 11 — Tiện ích xuất CSV chuẩn UTF-8 BOM chống CSV Formula Injection**
+- [x] **Mục 11 — Tiện ích xuất CSV chuẩn UTF-8 BOM chống CSV Formula Injection** *(Hoàn thành: 2026-12-25)*
   - **Phạm vi**: `web-admin/src/utils/exportCsv.js`, `web-admin/src/pages/Reports/index.jsx`.
   - **Nội dung**: Tạo module `exportCsv(filename, rows)` thêm BOM `\uFEFF`, chuẩn hóa dấu ngoặc kép, và thêm tiền tố an toàn `'` cho các ô chuỗi bắt đầu bằng `=`, `+`, `-`, `@`, `\t`, `\r`. Thay thế hàm xuất CSV nội tuyến trong `Reports/index.jsx`.
   - **Commit gợi ý**: `refactor(web-admin): tách tiện ích xuất CSV an toàn chống formula injection`
