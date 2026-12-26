@@ -40,7 +40,7 @@ export default function Screen({
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scroll, footer && { paddingBottom: 116 }]}
+          contentContainerStyle={[styles.scroll, footer && { paddingBottom: 142 }]}
           refreshControl={
             onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} /> : undefined
           }

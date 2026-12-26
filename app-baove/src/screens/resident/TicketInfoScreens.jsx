@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from '../../components/Button';
 import Screen from '../../components/Screen';
@@ -7,6 +7,8 @@ import { BottomDock, FadeSlideIn, ParkingPassCard3D } from '../../components/Mot
 import { Card, EmptyState, ErrorState, Loading, StatusBadge } from '../../components/UI';
 import { useAsync } from '../../hooks/useAsync';
 import { residentApi } from '../../api/mobile.api';
+import { useAuth } from '../../store/AuthContext';
+import { showAlert } from '../../utils/alert';
 import { COLORS, VEHICLE_TYPES, VIOLATION_TYPES } from '../../utils/constants';
 import { formatDate, formatMoney, formatTime } from '../../utils/format';
 import { Meta, RESIDENT_DOCK } from './HomeScreens';
@@ -48,10 +50,10 @@ export function TicketsScreen({ navigation }) {
         ...(selectedAreaId ? { areaId: Number(selectedAreaId) } : {}),
       });
       setRenewTarget(null);
-      Alert.alert('Đã gửi yêu cầu gia hạn', 'Hồ sơ RENEWAL đang chờ Ban quản lý duyệt và giữ chỗ.');
+      showAlert('Đã gửi yêu cầu gia hạn', 'Hồ sơ RENEWAL đang chờ Ban quản lý duyệt và giữ chỗ.');
       state.reload();
     } catch (e) {
-      Alert.alert('Không thể gia hạn', e.message);
+      showAlert('Không thể gia hạn', e.message);
     } finally {
       setSubmitting(false);
     }
@@ -223,9 +225,9 @@ export function LostQRScreen({ navigation, route }) {
     try {
       await residentApi.reportLost(ticket.id);
       setDone(true);
-      Alert.alert('QR cũ đã bị vô hiệu', 'Vé đang khóa. Hãy tạo QR mới để tiếp tục sử dụng.');
+      showAlert('QR cũ đã bị vô hiệu', 'Vé đang khóa. Hãy tạo QR mới để tiếp tục sử dụng.');
     } catch (e) {
-      Alert.alert('Không thể báo mất', e.message);
+      showAlert('Không thể báo mất', e.message);
     } finally {
       setLoading(false);
     }
@@ -237,7 +239,7 @@ export function LostQRScreen({ navigation, route }) {
       const updated = await residentApi.regenerateQr(ticket.id);
       navigation.replace('TicketQR', { ticket: { ...ticket, ...updated, status: 'ACTIVE' } });
     } catch (e) {
-      Alert.alert('Không thể tạo QR mới', e.message);
+      showAlert('Không thể tạo QR mới', e.message);
     } finally {
       setLoading(false);
     }
@@ -365,6 +367,8 @@ export function ResidentViolationsScreen({ navigation }) {
 }
 
 export function NotificationsScreen({ navigation }) {
+  const { user } = useAuth();
+  const isGuard = user?.role === 'GUARD';
   const state = useAsync(residentApi.notifications, [], true);
   const open = async (x) => {
     if (!x.readAt) {
@@ -375,8 +379,9 @@ export function NotificationsScreen({ navigation }) {
   return (
     <Screen
       title="Thông báo"
-      eyebrow="Cập nhật hệ thống"
+      eyebrow={isGuard ? 'Điều hành ca trực' : 'Cập nhật hệ thống'}
       navigation={navigation}
+      dark={isGuard}
       refreshing={state.refreshing}
       onRefresh={state.refresh}
       right={
@@ -386,7 +391,7 @@ export function NotificationsScreen({ navigation }) {
             state.reload();
           }}
         >
-          <Text style={s.readAll}>Đọc tất cả</Text>
+          <Text style={[s.readAll, isGuard && { color: '#60a5fa' }]}>Đọc tất cả</Text>
         </Pressable>
       }
     >
@@ -394,18 +399,18 @@ export function NotificationsScreen({ navigation }) {
         {state.data?.length ? (
           state.data.map((x) => (
             <Pressable key={x.id} onPress={() => open(x)}>
-              <Card style={!x.readAt && s.unread}>
+              <Card dark={isGuard} style={!x.readAt && s.unread}>
                 <View style={s.row}>
-                  <Text style={s.notificationTitle}>{x.title}</Text>
+                  <Text style={[s.notificationTitle, isGuard && { color: '#f8fafc' }]}>{x.title}</Text>
                   {!x.readAt ? <View style={s.dot} /> : null}
                 </View>
-                <Text style={s.notificationText}>{x.message}</Text>
+                <Text style={[s.notificationText, isGuard && { color: '#cbd5e1' }]}>{x.message}</Text>
                 <Text style={s.notificationTime}>{formatDate(x.createdAt, true)}</Text>
               </Card>
             </Pressable>
           ))
         ) : (
-          <EmptyState title="Chưa có thông báo" />
+          <EmptyState dark={isGuard} title="Chưa có thông báo" />
         )}
       </Body>
     </Screen>

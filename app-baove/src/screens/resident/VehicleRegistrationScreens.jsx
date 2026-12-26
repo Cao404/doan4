@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from '../../components/Button';
 import Screen from '../../components/Screen';
@@ -7,6 +7,7 @@ import { BottomDock, FadeSlideIn } from '../../components/MotionUI';
 import { Card, EmptyState, ErrorState, Field, Loading, StatusBadge } from '../../components/UI';
 import { useAsync } from '../../hooks/useAsync';
 import { residentApi } from '../../api/mobile.api';
+import { showAlert } from '../../utils/alert';
 import { COLORS, VEHICLE_TYPES } from '../../utils/constants';
 import { formatDate, formatMoney } from '../../utils/format';
 import { Meta, RESIDENT_DOCK } from './HomeScreens';
@@ -36,8 +37,8 @@ const Select = ({ label, options, value, onChange }) => (
 export function VehiclesScreen({ navigation }) {
   const state = useAsync(residentApi.vehicles, [], true);
   const remove = (item) =>
-    Alert.alert('Xóa phương tiện?', `${item.licensePlate} chỉ có thể xóa khi chưa có lịch sử vé.`, [
-      { text: 'Hủy' },
+    showAlert('Xóa phương tiện?', `${item.licensePlate} chỉ có thể xóa khi chưa có lịch sử vé.`, [
+      { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',
         style: 'destructive',
@@ -46,7 +47,7 @@ export function VehiclesScreen({ navigation }) {
             await residentApi.deleteVehicle(item.id);
             state.reload();
           } catch (e) {
-            Alert.alert('Không thể xóa', e.message);
+            showAlert('Không thể xóa', e.message);
           }
         },
       },
@@ -115,7 +116,7 @@ export function VehicleFormScreen({ navigation, route }) {
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
-    if (licensePlate.trim().length < 4) return Alert.alert('Thiếu biển số', 'Biển số cần tối thiểu 4 ký tự.');
+    if (licensePlate.trim().length < 4) return showAlert('Thiếu biển số', 'Biển số cần tối thiểu 4 ký tự.');
     setLoading(true);
     try {
       const payload = {
@@ -128,7 +129,7 @@ export function VehicleFormScreen({ navigation, route }) {
       item ? await residentApi.updateVehicle(item.id, payload) : await residentApi.createVehicle(payload);
       navigation.goBack();
     } catch (e) {
-      Alert.alert('Không thể lưu', e.message);
+      showAlert('Không thể lưu', e.message);
     } finally {
       setLoading(false);
     }
@@ -185,8 +186,8 @@ export function RegistrationsScreen({ navigation }) {
                   variant="secondary"
                   title="Hủy yêu cầu"
                   onPress={() =>
-                    Alert.alert('Hủy đăng ký?', 'Thao tác này không thể hoàn tác.', [
-                      { text: 'Không' },
+                    showAlert('Hủy đăng ký?', 'Thao tác này không thể hoàn tác.', [
+                      { text: 'Không', style: 'cancel' },
                       {
                         text: 'Hủy đăng ký',
                         style: 'destructive',
@@ -195,7 +196,7 @@ export function RegistrationsScreen({ navigation }) {
                             await residentApi.cancelRegistration(x.id);
                             state.reload();
                           } catch (e) {
-                            Alert.alert('Không thể hủy', e.message);
+                            showAlert('Không thể hủy', e.message);
                           }
                         },
                       },
@@ -266,9 +267,9 @@ export function RegistrationFormScreen({ navigation }) {
       new Date(priceDate.getTime() + 7 * 3600000).toISOString().slice(0, 10) !== date ||
       date < vietnamToday()
     ) {
-      return Alert.alert('Ngày không hợp lệ', 'Nhập ngày hợp lệ từ hôm nay trở đi theo định dạng YYYY-MM-DD.');
+      return showAlert('Ngày không hợp lệ', 'Nhập ngày hợp lệ từ hôm nay trở đi theo định dạng YYYY-MM-DD.');
     }
-    if (!vehicleId || !planId || !areaId) return Alert.alert('Thiếu thông tin', 'Hãy chọn xe, gói gửi và bãi xe.');
+    if (!vehicleId || !planId || !areaId) return showAlert('Thiếu thông tin', 'Hãy chọn xe, gói gửi và bãi xe.');
     setLoading(true);
     try {
       await residentApi.createRegistration({
@@ -278,11 +279,11 @@ export function RegistrationFormScreen({ navigation }) {
         requestedStartDate: `${date}T00:00:00+07:00`,
         note: note || undefined,
       });
-      Alert.alert('Đã gửi đăng ký', 'Yêu cầu đang chờ Ban quản lý duyệt.', [
+      showAlert('Đã gửi đăng ký', 'Yêu cầu đang chờ Ban quản lý duyệt.', [
         { text: 'Xem đăng ký', onPress: () => navigation.replace('Registrations') },
       ]);
     } catch (e) {
-      Alert.alert('Không thể đăng ký', e.message);
+      showAlert('Không thể đăng ký', e.message);
     } finally {
       setLoading(false);
     }

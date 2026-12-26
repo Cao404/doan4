@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   brandName: { marginTop: 14, color: '#f8fafc', fontSize: 19, fontWeight: '900', letterSpacing: 1.2 },
-  brandSub: { marginTop: 4, maxWidth: 180, color: '#94a3b8', fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
+  brandSub: { marginTop: 4, maxWidth: 230, color: '#94a3b8', fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
   hero: { position: 'absolute', right: -16, bottom: -14, width: 196, height: 168, opacity: 0.92 },
   panelBezel: {
     padding: 4,

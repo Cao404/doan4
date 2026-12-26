@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import Button from '../../components/Button';
@@ -10,6 +10,7 @@ import { Card, EmptyState, ErrorState, Field, Loading, Segmented, StatusBadge } 
 import { useAsync } from '../../hooks/useAsync';
 import { guardApi } from '../../api/mobile.api';
 import { useAuth } from '../../store/AuthContext';
+import { showAlert } from '../../utils/alert';
 import { COLORS, VIOLATION_TYPES } from '../../utils/constants';
 import { formatDate, formatMoney, formatTime } from '../../utils/format';
 
@@ -43,10 +44,10 @@ export function GuardHomeScreen({ navigation }) {
   const scan = async (raw) => {
     if (lock.current) return;
     if (!gateReady || !areaReady || !plateReady) {
-      return Alert.alert('Cần đối chiếu xe', 'Chọn bãi đang trực, nhập cổng và biển số thực tế trước khi quét.');
+      return showAlert('Cần đối chiếu xe', 'Chọn bãi đang trực, nhập cổng và biển số thực tế trước khi quét.');
     }
     if (!raw || raw.length < 20) {
-      return Alert.alert('QR không hợp lệ', 'Mã QR không đúng định dạng của hệ thống.');
+      return showAlert('QR không hợp lệ', 'Mã QR không đúng định dạng của hệ thống.');
     }
     lock.current = true;
     setLoading(true);
@@ -57,7 +58,7 @@ export function GuardHomeScreen({ navigation }) {
       const retry = pending.current?.fingerprint === fingerprint ? pending.current : null;
       ticket = retry?.ticket || (await guardApi.verifyQr(raw, details));
       const confirmed = await new Promise((resolve) =>
-        Alert.alert(
+        showAlert(
           mode === 'IN' ? 'Xác nhận cho xe vào?' : 'Xác nhận xe đã ra?',
           `Biển số trên vé: ${ticket.vehicle.licensePlate}\nBãi: ${ticket.area.name}\nHãy đối chiếu xe thực tế trước khi xác nhận.${
             ticket.status === 'EXPIRED' ? '\nVé đã hết hạn: chỉ cho phép ra bãi.' : ''
@@ -289,7 +290,7 @@ export function GuardHistoryScreen({ navigation }) {
             </Card>
           ))
         ) : (
-          <EmptyState title="Chưa có lượt ra vào" />
+          <EmptyState dark title="Chưa có lượt ra vào" />
         )}
       </Body>
     </Screen>
@@ -338,7 +339,7 @@ export function GuardViolationsScreen({ navigation }) {
             </Card>
           ))
         ) : (
-          <EmptyState title="Chưa có biên bản" />
+          <EmptyState dark title="Chưa có biên bản" />
         )}
       </Body>
     </Screen>
@@ -357,7 +358,7 @@ export function GuardViolationFormScreen({ navigation, route }) {
 
   const submit = async () => {
     if ((!vehicleId && licensePlate.trim().length < 4) || description.trim().length < 3) {
-      return Alert.alert('Thiếu thông tin', 'Nhập biển số thực tế và mô tả ít nhất 3 ký tự.');
+      return showAlert('Thiếu thông tin', 'Nhập biển số thực tế và mô tả ít nhất 3 ký tự.');
     }
     setLoading(true);
     try {
@@ -370,23 +371,24 @@ export function GuardViolationFormScreen({ navigation, route }) {
         fineAmount: Number(fine || 0),
         requestId: requestId.current,
       });
-      Alert.alert('Đã lập biên bản', 'Cư dân sẽ nhận được thông báo.', [
+      showAlert('Đã lập biên bản', 'Cư dân sẽ nhận được thông báo.', [
         { text: 'Hoàn tất', onPress: () => navigation.replace('GuardViolations') },
       ]);
     } catch (e) {
-      Alert.alert('Không thể lưu', e.message);
+      showAlert('Không thể lưu', e.message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Screen title="Lập biên bản" eyebrow="Xử lý tại cổng" navigation={navigation}>
-      <Card style={s.form}>
+    <Screen title="Lập biên bản" eyebrow="Xử lý tại cổng" navigation={navigation} dark>
+      <Card dark style={s.form}>
         {vehicleId ? (
-          <Text style={s.verifiedVehicle}>Phương tiện đã đối chiếu từ mã QR (sẽ tự liên kết vé nếu có)</Text>
+          <Text style={s.verifiedVehicleDark}>Phương tiện đã đối chiếu từ mã QR (sẽ tự liên kết vé nếu có)</Text>
         ) : (
           <Field
+            dark
             label="BIỂN SỐ / MÃ XE THỰC TẾ"
             value={licensePlate}
             onChangeText={setLicensePlate}
@@ -394,16 +396,16 @@ export function GuardViolationFormScreen({ navigation, route }) {
             placeholder="Tra cứu tự động trong hệ thống"
           />
         )}
-        <Text style={s.label}>LOẠI VI PHẠM</Text>
+        <Text style={s.labelDark}>LOẠI VI PHẠM</Text>
         <View style={s.chips}>
           {VIOLATION_TYPES.map(([key, label]) => (
-            <Pressable key={key} onPress={() => setType(key)} style={[s.chip, type === key && s.chipActive]}>
-              <Text style={[s.chipText, type === key && s.chipTextActive]}>{label}</Text>
+            <Pressable key={key} onPress={() => setType(key)} style={[s.chipDark, type === key && s.chipActive]}>
+              <Text style={[s.chipDarkText, type === key && s.chipTextActive]}>{label}</Text>
             </Pressable>
           ))}
         </View>
-        <Field label="MÔ TẢ SỰ VIỆC" value={description} onChangeText={setDescription} multiline />
-        <Field label="MỨC PHẠT DỰ KIẾN (VND)" value={fine} onChangeText={setFine} keyboardType="number-pad" />
+        <Field dark label="MÔ TẢ SỰ VIỆC" value={description} onChangeText={setDescription} multiline />
+        <Field dark label="MỨC PHẠT DỰ KIẾN (VND)" value={fine} onChangeText={setFine} keyboardType="number-pad" />
       </Card>
       <Button title="Lưu biên bản" loading={loading} onPress={submit} />
     </Screen>
@@ -465,7 +467,9 @@ const s = StyleSheet.create({
   description: { marginBottom: 8, color: COLORS.ink, fontSize: 12.5, lineHeight: 18 },
   form: { gap: 15 },
   verifiedVehicle: { padding: 12, borderRadius: 12, backgroundColor: COLORS.primarySoft, color: COLORS.primaryDark, fontSize: 12.5, fontWeight: '700' },
+  verifiedVehicleDark: { padding: 12, borderRadius: 12, backgroundColor: 'rgba(37, 99, 235, 0.22)', color: '#93c5fd', fontSize: 12.5, fontWeight: '700' },
   label: { color: COLORS.slate, fontSize: 11, fontWeight: '800' },
+  labelDark: { color: '#94a3b8', fontSize: 11, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: COLORS.line, borderRadius: 10, backgroundColor: COLORS.surfaceSoft },
   chipDark: { paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: COLORS.obsidianLine, borderRadius: 10, backgroundColor: COLORS.obsidianSoft },

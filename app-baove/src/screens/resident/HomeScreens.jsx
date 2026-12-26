@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from '../../components/Button';
 import Screen from '../../components/Screen';
@@ -9,6 +9,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { authApi } from '../../api/auth.api';
 import { residentApi } from '../../api/mobile.api';
 import { useAuth } from '../../store/AuthContext';
+import { showAlert } from '../../utils/alert';
 import { COLORS, STATUS_LABELS } from '../../utils/constants';
 import { daysUntil, formatDate } from '../../utils/format';
 import parkingHero from '../../../assets/visuals/mobile-parking-hero.webp';
@@ -16,10 +17,10 @@ import parkingHero from '../../../assets/visuals/mobile-parking-hero.webp';
 const Body = ({ state, children }) =>
   state.loading ? <Loading /> : state.error ? <ErrorState message={state.error} onRetry={state.reload} /> : children;
 
-export const Meta = ({ label, value }) => (
+export const Meta = ({ label, value, dark = false }) => (
   <View style={s.meta}>
-    <Text style={s.metaLabel}>{label}</Text>
-    <Text style={s.metaValue}>{value ?? '-'}</Text>
+    <Text style={[s.metaLabel, dark && s.metaLabelDark]}>{label}</Text>
+    <Text style={[s.metaValue, dark && s.metaValueDark]}>{value ?? '-'}</Text>
   </View>
 );
 
@@ -269,7 +270,7 @@ export function ProfileScreen({ navigation }) {
   }, [p, user.fullName, user.phone]);
 
   const saveProfile = async () => {
-    if (fullName.trim().length < 2) return Alert.alert('Thiếu họ tên', 'Họ và tên cần tối thiểu 2 ký tự.');
+    if (fullName.trim().length < 2) return showAlert('Thiếu họ tên', 'Họ và tên cần tối thiểu 2 ký tự.');
     setSaving(true);
     try {
       await residentApi.updateProfile(user.resident.id, {
@@ -281,19 +282,19 @@ export function ProfileScreen({ navigation }) {
       await refreshUser();
       state.reload();
       setEditing(false);
-      Alert.alert('Đã lưu hồ sơ', 'Thông tin cá nhân đã được cập nhật.');
+      showAlert('Đã lưu hồ sơ', 'Thông tin cá nhân đã được cập nhật.');
     } catch (e) {
-      Alert.alert('Không thể cập nhật', e.message);
+      showAlert('Không thể cập nhật', e.message);
     } finally {
       setSaving(false);
     }
   };
 
   const submitPassword = async () => {
-    if (!currentPassword) return Alert.alert('Thiếu thông tin', 'Vui lòng nhập mật khẩu hiện tại.');
-    if (newPassword.length < 8) return Alert.alert('Mật khẩu quá ngắn', 'Mật khẩu mới cần tối thiểu 8 ký tự.');
-    if (newPassword !== confirmPassword) return Alert.alert('Chưa khớp', 'Xác nhận mật khẩu mới không trùng khớp.');
-    if (currentPassword === newPassword) return Alert.alert('Mật khẩu trùng lặp', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    if (!currentPassword) return showAlert('Thiếu thông tin', 'Vui lòng nhập mật khẩu hiện tại.');
+    if (newPassword.length < 8) return showAlert('Mật khẩu quá ngắn', 'Mật khẩu mới cần tối thiểu 8 ký tự.');
+    if (newPassword !== confirmPassword) return showAlert('Chưa khớp', 'Xác nhận mật khẩu mới không trùng khớp.');
+    if (currentPassword === newPassword) return showAlert('Mật khẩu trùng lặp', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
     setPwdSaving(true);
     try {
       await authApi.changePassword(currentPassword, newPassword);
@@ -302,16 +303,16 @@ export function ProfileScreen({ navigation }) {
       setConfirmPassword('');
       setChangingPwd(false);
       setActiveSessions(0);
-      Alert.alert('Đổi mật khẩu thành công', 'Mật khẩu đã được cập nhật và các phiên đăng nhập cũ đã bị thu hồi.');
+      showAlert('Đổi mật khẩu thành công', 'Mật khẩu đã được cập nhật và các phiên đăng nhập cũ đã bị thu hồi.');
     } catch (e) {
-      Alert.alert('Không thể đổi mật khẩu', e.message);
+      showAlert('Không thể đổi mật khẩu', e.message);
     } finally {
       setPwdSaving(false);
     }
   };
 
   const confirmLogoutAll = () => {
-    Alert.alert(
+    showAlert(
       'Đăng xuất mọi thiết bị?',
       'Toàn bộ phiên đăng nhập trên thiết bị này và các thiết bị khác sẽ bị thu hồi ngay.',
       [
@@ -325,7 +326,7 @@ export function ProfileScreen({ navigation }) {
               await authApi.logoutAll();
             } catch (e) {
               setLoggingOutAll(false);
-              Alert.alert('Không thể thu hồi phiên', e.message);
+              showAlert('Không thể thu hồi phiên', e.message);
               return;
             }
             try {
@@ -367,14 +368,15 @@ export function ProfileScreen({ navigation }) {
             <Card dark={!isResident}>
               <Text style={[s.profileName, !isResident && { color: '#f8fafc' }]}>{user.fullName}</Text>
               <Text style={[s.muted, !isResident && { color: '#94a3b8' }]}>{user.email}</Text>
-              <Divider />
-              <Meta label="Vai trò" value={isResident ? 'Cư dân' : 'Bảo vệ'} />
-              <Meta label="Điện thoại" value={p.user?.phone || user.phone || '-'} />
+              <Divider dark={!isResident} />
+              <Meta dark={!isResident} label="Vai trò" value={isResident ? 'Cư dân' : 'Bảo vệ'} />
+              <Meta dark={!isResident} label="Điện thoại" value={p.user?.phone || user.phone || '-'} />
               <Meta
+                dark={!isResident}
                 label="Phiên hoạt động"
                 value={activeSessions === null ? 'Đang kiểm tra...' : `${activeSessions} thiết bị`}
               />
-              {p.residentCode ? <Meta label="Mã cư dân" value={p.residentCode} /> : null}
+              {p.residentCode ? <Meta dark={!isResident} label="Mã cư dân" value={p.residentCode} /> : null}
               {isResident ? <Meta label="CCCD" value={p.identityNumber || '-'} /> : null}
               {isResident ? <Meta label="Địa chỉ" value={p.address || '-'} /> : null}
               {isResident && !editing ? (
@@ -390,6 +392,7 @@ export function ProfileScreen({ navigation }) {
                 <Button
                   style={{ marginTop: 10 }}
                   variant="secondary"
+                  dark={!isResident}
                   title="Đổi mật khẩu"
                   icon="key-outline"
                   onPress={() => setChangingPwd(true)}
@@ -429,6 +432,7 @@ export function ProfileScreen({ navigation }) {
                     <Button
                       style={{ flex: 1 }}
                       variant="secondary"
+                      dark={!isResident}
                       title="Hủy"
                       onPress={() => {
                         setChangingPwd(false);
@@ -479,6 +483,7 @@ export function ProfileScreen({ navigation }) {
             <Button
               title="Đăng xuất mọi thiết bị"
               variant="secondary"
+              dark={!isResident}
               icon="shield-checkmark-outline"
               loading={loggingOutAll}
               onPress={confirmLogoutAll}
@@ -488,10 +493,11 @@ export function ProfileScreen({ navigation }) {
               style={{ marginTop: 10 }}
               title="Đăng xuất"
               variant="secondary"
+              dark={!isResident}
               icon="log-out-outline"
               onPress={() =>
-                Alert.alert('Đăng xuất?', 'Bạn sẽ cần đăng nhập lại.', [
-                  { text: 'Ở lại' },
+                showAlert('Đăng xuất?', 'Bạn sẽ cần đăng nhập lại.', [
+                  { text: 'Ở lại', style: 'cancel' },
                   { text: 'Đăng xuất', style: 'destructive', onPress: logout },
                 ])
               }
@@ -621,7 +627,9 @@ const s = StyleSheet.create({
   serviceLabel: { color: COLORS.ink, fontSize: 10.5, fontWeight: '800' },
   meta: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   metaLabel: { color: COLORS.muted, fontSize: 12.5 },
+  metaLabelDark: { color: '#94a3b8' },
   metaValue: { flex: 1, color: COLORS.ink, fontSize: 12.5, fontWeight: '700', textAlign: 'right' },
+  metaValueDark: { color: '#f8fafc' },
   profileName: { color: COLORS.ink, fontSize: 23, fontWeight: '900' },
   muted: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
   sectionTitle: { marginBottom: 10, color: COLORS.ink, fontSize: 16, fontWeight: '900' },

@@ -10,7 +10,7 @@ export const Card = ({ children, style, dark = false }) => (
   </View>
 );
 
-export const Divider = () => <View style={styles.divider} />;
+export const Divider = ({ dark = false }) => <View style={[styles.divider, dark && styles.dividerDark]} />;
 
 export function StatusBadge({ status }) {
   const positive = ['ACTIVE', 'PAID', 'APPROVED', 'COMPLETED', 'RESOLVED'].includes(status);
@@ -26,12 +26,12 @@ export function StatusBadge({ status }) {
   );
 }
 
-export function EmptyState({ title = 'Chưa có dữ liệu', message, actionLabel, onAction }) {
+export function EmptyState({ title = 'Chưa có dữ liệu', message, actionLabel, onAction, dark = false }) {
   return (
-    <View style={styles.empty}>
+    <View style={[styles.empty, dark && styles.emptyDark]}>
       <Image source={emptyParking} style={styles.emptyImage} resizeMode="contain" />
-      <Text style={styles.emptyTitle}>{title}</Text>
-      {message ? <Text style={styles.emptyText}>{message}</Text> : null}
+      <Text style={[styles.emptyTitle, dark && styles.emptyTitleDark]}>{title}</Text>
+      {message ? <Text style={[styles.emptyText, dark && styles.emptyTextDark]}>{message}</Text> : null}
       {onAction ? (
         <Pressable onPress={onAction} style={styles.emptyAction}>
           <Ionicons name="add" size={18} color="#fff" />
@@ -169,6 +169,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.obsidianSoft,
   },
   divider: { height: 1, backgroundColor: COLORS.line, marginVertical: 14 },
+  dividerDark: { backgroundColor: COLORS.obsidianLine },
   badge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -201,9 +202,15 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: COLORS.surface,
   },
+  emptyDark: {
+    borderColor: COLORS.obsidianLine,
+    backgroundColor: COLORS.obsidianSoft,
+  },
   emptyImage: { width: 180, height: 118 },
   emptyTitle: { color: COLORS.ink, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  emptyTitleDark: { color: '#f8fafc' },
   emptyText: { maxWidth: 290, color: COLORS.muted, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  emptyTextDark: { color: '#94a3b8' },
   emptyAction: {
     flexDirection: 'row',
     alignItems: 'center',
