@@ -42,7 +42,7 @@ export default function Apartments() {
       columns={columns}
       fields={fields}
       emptyForm={{ building: 'A', floor: '1', apartmentNumber: '', ownerName: '', status: 'ACTIVE' }}
-      searchText={(r) => `${r.building} ${r.apartmentNumber} ${r.ownerName}`}
+      searchText={(r) => `${r.building}-${r.apartmentNumber} ${r.building}${r.apartmentNumber} ${r.building} ${r.apartmentNumber} ${r.ownerName}`}
       serialize={(v) => ({ ...v, floor: Number(v.floor) })}
       selectable
       renderHero={({ filtered, selected, setSelected }) => (

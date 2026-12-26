@@ -188,10 +188,12 @@ export default function Tickets() {
         }
       />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm mã vé, biển số, cư dân">
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="ALL">Tất cả</option>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái vé">
+          <option value="ALL">Tất cả trạng thái</option>
           {['PENDING', 'ACTIVE', 'EXPIRED', 'LOCKED', 'CANCELLED', 'REVOKED'].map((x) => (
-            <option key={x}>{x}</option>
+            <option key={x} value={x}>
+              {TICKET_STATUS_LABEL[x] || x}
+            </option>
           ))}
         </select>
       </Toolbar>

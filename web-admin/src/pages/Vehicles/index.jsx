@@ -18,6 +18,7 @@ const TYPE_LABELS = Object.fromEntries(TYPES.map((x) => [x.value, x.label]));
 
 export default function Vehicles() {
   const [residents, setResidents] = useState([]);
+  const [typeFilter, setTypeFilter] = useState('ALL');
 
   useEffect(() => {
     getResidents().then(setResidents).catch(() => {});
@@ -90,6 +91,17 @@ export default function Vehicles() {
         return p;
       }}
       selectable
+      filterFn={(r) => typeFilter === 'ALL' || r.type === typeFilter}
+      toolbarExtra={
+        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Lọc loại phương tiện">
+          <option value="ALL">Tất cả loại xe</option>
+          {TYPES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      }
       renderHero={({ filtered, selected, setSelected }) => (
         <Scene3DLoader label="Đang tải Showroom phương tiện 3D...">
           <VehicleShowcase3D vehicles={filtered} selectedVehicle={selected} onSelectVehicle={setSelected} />

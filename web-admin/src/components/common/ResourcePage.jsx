@@ -25,6 +25,8 @@ export default function ResourcePage({
   canDelete = true,
   renderHero,
   selectable = false,
+  toolbarExtra = null,
+  filterFn = null,
 }) {
   const { items, loading, error, refresh } = useResource(loader);
   const toast = useToast();
@@ -37,8 +39,13 @@ export default function ResourcePage({
   const [deleting, setDeleting] = useState(null);
 
   const filtered = useMemo(
-    () => items.filter((x) => searchText(x).toLowerCase().includes(query.toLowerCase())),
-    [items, query, searchText],
+    () =>
+      items.filter(
+        (x) =>
+          (!filterFn || filterFn(x)) &&
+          searchText(x).toLowerCase().includes(query.toLowerCase()),
+      ),
+    [items, query, searchText, filterFn],
   );
 
   useEffect(() => {
@@ -148,7 +155,9 @@ export default function ResourcePage({
         loading,
         refresh,
       })}
-      <Toolbar query={query} onQuery={setQuery} />
+      <Toolbar query={query} onQuery={setQuery}>
+        {toolbarExtra}
+      </Toolbar>
       {error && (
         <div className="error-banner" role="alert">
           <div>
