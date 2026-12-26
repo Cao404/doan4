@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
@@ -8,6 +8,8 @@ import { COLORS } from '../utils/constants';
 export default function QRScanner({ active = true, locked = false, onScanned, checklist = null }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualToken, setManualToken] = useState('');
   const laserY = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -22,24 +24,42 @@ export default function QRScanner({ active = true, locked = false, onScanned, ch
     return () => loop.stop();
   }, [active, locked, laserY]);
 
-  if (!permission) {
-    return (
-      <View style={styles.permission}>
-        <Text style={styles.permissionText}>Đang kiểm tra quyền camera...</Text>
-      </View>
-    );
-  }
+  const submitManual = () => {
+    const token = manualToken.trim();
+    if (!token || locked) return;
+    onScanned(token);
+  };
 
-  if (!permission.granted) {
-    return (
-      <View style={styles.permission}>
-        <Ionicons name="camera-outline" size={38} color={COLORS.primary} />
-        <Text style={styles.permissionTitle}>Cần quyền truy cập camera</Text>
-        <Text style={styles.permissionText}>Ứng dụng dùng camera để đọc mã QR trên vé tháng.</Text>
-        <Button title="Cho phép camera" onPress={requestPermission} />
-      </View>
-    );
-  }
+  const manualBox = active ? (
+    <View style={styles.manualWrap}>
+      <Pressable onPress={() => setManualOpen((v) => !v)} style={styles.manualToggle}>
+        <Ionicons name="keypad-outline" size={16} color="#93c5fd" />
+        <Text style={styles.manualToggleText}>
+          {manualOpen ? 'Ẩn nhập mã QR dự phòng' : 'Nhập / dán mã QR thủ công (dự phòng)'}
+        </Text>
+      </Pressable>
+      {manualOpen ? (
+        <View style={styles.manualForm}>
+          <TextInput
+            value={manualToken}
+            onChangeText={setManualToken}
+            placeholder="Dán chuỗi qrToken của vé tháng..."
+            placeholderTextColor="#64748b"
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.manualInput}
+          />
+          <Button
+            title="Đối chiếu mã QR"
+            icon="checkmark-circle-outline"
+            loading={locked}
+            disabled={!manualToken.trim()}
+            onPress={submitManual}
+          />
+        </View>
+      ) : null}
+    </View>
+  ) : null;
 
   if (!active && checklist) {
     return (
@@ -62,41 +82,71 @@ export default function QRScanner({ active = true, locked = false, onScanned, ch
     );
   }
 
-  return (
-    <View style={styles.container}>
-      {active && (
-        <CameraView
-          style={StyleSheet.absoluteFill}
-          facing="back"
-          active={active}
-          enableTorch={torch}
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onBarcodeScanned={locked ? undefined : ({ data }) => onScanned(data)}
-        />
-      )}
-      <View pointerEvents="none" style={styles.shade}>
-        <View style={styles.scanBox}>
-          <View style={[styles.corner, styles.tl]} />
-          <View style={[styles.corner, styles.tr]} />
-          <View style={[styles.corner, styles.bl]} />
-          <View style={[styles.corner, styles.br]} />
-          {!locked && <Animated.View style={[styles.laser, { transform: [{ translateY: laserY }] }]} />}
+  if (!permission) {
+    return (
+      <View style={styles.permissionWrap}>
+        <View style={styles.permission}>
+          <Text style={styles.permissionText}>Đang kiểm tra quyền camera...</Text>
         </View>
-        <Text style={styles.hint}>{locked ? 'Đang đối chiếu vé với máy chủ...' : 'Đưa mã QR vào giữa khung quét'}</Text>
+        {manualBox}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={torch ? 'Tắt đèn pin' : 'Bật đèn pin'}
-        onPress={() => setTorch((value) => !value)}
-        style={styles.torch}
-      >
-        <Ionicons name={torch ? 'flash' : 'flash-outline'} size={21} color="#fff" />
-      </Pressable>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.permissionWrap}>
+        <View style={styles.permission}>
+          <Ionicons name="camera-outline" size={38} color={COLORS.primary} />
+          <Text style={styles.permissionTitle}>Cần quyền truy cập camera</Text>
+          <Text style={styles.permissionText}>Ứng dụng dùng camera để đọc mã QR trên vé tháng.</Text>
+          <Button title="Cho phép camera" onPress={requestPermission} />
+        </View>
+        {manualBox}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.outer}>
+      <View style={styles.container}>
+        {active && (
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            active={active}
+            enableTorch={torch}
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={locked ? undefined : ({ data }) => onScanned(data)}
+          />
+        )}
+        <View pointerEvents="none" style={styles.shade}>
+          <View style={styles.scanBox}>
+            <View style={[styles.corner, styles.tl]} />
+            <View style={[styles.corner, styles.tr]} />
+            <View style={[styles.corner, styles.bl]} />
+            <View style={[styles.corner, styles.br]} />
+            {!locked && <Animated.View style={[styles.laser, { transform: [{ translateY: laserY }] }]} />}
+          </View>
+          <Text style={styles.hint}>{locked ? 'Đang đối chiếu vé với máy chủ...' : 'Đưa mã QR vào giữa khung quét'}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={torch ? 'Tắt đèn pin' : 'Bật đèn pin'}
+          onPress={() => setTorch((value) => !value)}
+          style={styles.torch}
+        >
+          <Ionicons name={torch ? 'flash' : 'flash-outline'} size={21} color="#fff" />
+        </Pressable>
+      </View>
+      {manualBox}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  outer: { gap: 10 },
+  permissionWrap: { gap: 10 },
   container: { minHeight: 300, flex: 1, overflow: 'hidden', borderRadius: 20, backgroundColor: COLORS.camera },
   shade: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(7, 13, 24, 0.34)' },
   scanBox: { width: 214, height: 214, position: 'relative', overflow: 'hidden' },
@@ -141,6 +191,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.25)',
   },
+  manualWrap: {
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: COLORS.obsidianSoft,
+    borderWidth: 1,
+    borderColor: COLORS.obsidianLine,
+    gap: 10,
+  },
+  manualToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  manualToggleText: { color: '#93c5fd', fontSize: 12.5, fontWeight: '700' },
+  manualForm: { gap: 10 },
+  manualInput: {
+    minHeight: 46,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.obsidianLine,
+    backgroundColor: '#0b1220',
+    color: '#f8fafc',
+    fontSize: 13,
+  },
   standby: {
     flex: 1,
     minHeight: 280,
@@ -160,11 +238,11 @@ const styles = StyleSheet.create({
   checkDone: { color: '#e2e8f0' },
   permission: {
     flex: 1,
-    minHeight: 300,
+    minHeight: 240,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-    padding: 26,
+    padding: 24,
     borderRadius: 20,
     backgroundColor: COLORS.surface,
   },
