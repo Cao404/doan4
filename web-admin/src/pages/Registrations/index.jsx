@@ -111,7 +111,16 @@ export default function Registrations() {
   };
 
   const columns = [
-    { key: 'created', label: 'Đăng ký', render: (r) => formatDate(r.createdAt, true) },
+    {
+      key: 'created',
+      label: 'Thời gian',
+      render: (r) => (
+        <div className="cell-main">
+          <strong>{formatDate(r.requestedStartDate)}</strong>
+          <small className="mono">{formatDate(r.createdAt, true)}</small>
+        </div>
+      ),
+    },
     {
       key: 'resident',
       label: 'Cư dân',
@@ -135,7 +144,6 @@ export default function Registrations() {
         </div>
       ),
     },
-    { key: 'start', label: 'Ngày yêu cầu', render: (r) => formatDate(r.requestedStartDate) },
     { key: 'status', label: 'Hồ sơ', render: (r) => <StatusBadge status={r.status} /> },
     {
       key: 'ticket',
@@ -163,20 +171,28 @@ export default function Registrations() {
         <div className="row-actions">
           {r.status === 'PENDING' && (
             <>
-              <Button onClick={() => open('approve', r)}>Duyệt</Button>
-              <Button onClick={() => open('reject', r)}>Từ chối</Button>
+              <Button size="small" onClick={() => open('approve', r)}>
+                Duyệt
+              </Button>
+              <Button size="small" onClick={() => open('reject', r)}>
+                Từ chối
+              </Button>
             </>
           )}
           {r.status === 'APPROVED' && !r.ticket && !r.payments.some((p) => p.status === 'PAID') && (
-            <Button appearance="primary" onClick={() => open('pay', r)}>
+            <Button size="small" appearance="primary" onClick={() => open('pay', r)}>
               Ghi nhận tiền
             </Button>
           )}
           {['PENDING', 'APPROVED'].includes(r.status) && !r.ticket && (
-            <Button onClick={() => open('cancel', r)}>Hủy yêu cầu</Button>
+            <Button size="small" onClick={() => open('cancel', r)}>
+              Hủy yêu cầu
+            </Button>
           )}
           {r.payments.some((p) => p.status === 'PAID') && (
-            <Button onClick={() => open('refund', r)}>Hoàn tiền</Button>
+            <Button size="small" onClick={() => open('refund', r)}>
+              Hoàn tiền
+            </Button>
           )}
         </div>
       ),
