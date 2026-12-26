@@ -132,5 +132,26 @@ describe('Business exception audit',()=>{
     const reverted=await request(app).patch('/api/v1/auth/me').set(auth(accessToken)).send({fullName:user.fullName});
     expect(reverted.status).toBe(200);
   });
-  it('AUTHORIZATION/AUDIT: guard bị cấm approve, admin đọc được audit log',async()=>{expect((await request(app).patch(`/api/v1/registrations/${regB}/approve`).set(auth(guard))).status).toBe(403);const logs=await request(app).get('/api/v1/audit-logs').set(auth(admin));expect(logs.status).toBe(200);expect(logs.body.data.some((x:any)=>x.action==='PAYMENT_REFUNDED')).toBe(true);});
+  it('AUTHORIZATION/AUDIT: guard bị cấm approve, admin đọc được audit log và lọc theo entity/action/ngày',async()=>{
+    expect((await request(app).patch(`/api/v1/registrations/${regB}/approve`).set(auth(guard))).status).toBe(403);
+    const logs=await request(app).get('/api/v1/audit-logs').set(auth(admin));
+    expect(logs.status).toBe(200);
+    expect(logs.body.data.some((x:any)=>x.action==='PAYMENT_REFUNDED')).toBe(true);
+    const byAction=await request(app).get('/api/v1/audit-logs?action=PAYMENT_REFUNDED').set(auth(admin));
+    expect(byAction.status).toBe(200);
+    expect(byAction.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(byAction.body.data.every((x:any)=>x.action==='PAYMENT_REFUNDED')).toBe(true);
+    const todayVn=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const byEntityAndToday=await request(app).get(`/api/v1/audit-logs?entity=User&from=${todayVn}&to=${todayVn}`).set(auth(admin));
+    expect(byEntityAndToday.status).toBe(200);
+    expect(byEntityAndToday.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(byEntityAndToday.body.data.every((x:any)=>x.entity==='User')).toBe(true);
+    const emptyPast=await request(app).get('/api/v1/audit-logs?from=2020-01-01&to=2020-01-02').set(auth(admin));
+    expect(emptyPast.status).toBe(200);
+    expect(emptyPast.body.data).toHaveLength(0);
+    const invalidRange=await request(app).get('/api/v1/audit-logs?from=2026-12-27&to=2026-12-26').set(auth(admin));
+    expect(invalidRange.status).toBe(422);
+    const invalidDate=await request(app).get('/api/v1/audit-logs?from=2026-02-30').set(auth(admin));
+    expect(invalidDate.status).toBe(422);
+  });
 });

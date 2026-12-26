@@ -90,7 +90,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm nút "Xuất CSV" xuất danh sách vé tháng đang hiển thị (Mã vé, Biển số, Cư dân, Bãi xe, Gói, Hiệu lực từ/đến, Giá vé, Trạng thái).
   - **Commit gợi ý**: `feat(web-admin): bổ sung xuất CSV danh sách vé tháng theo bộ lọc`
 
-- [ ] **Mục 16 — Bộ lọc server-side cho API Nhật ký kiểm toán (`GET /api/v1/audit-logs`)**
+- [x] **Mục 16 — Bộ lọc server-side cho API Nhật ký kiểm toán (`GET /api/v1/audit-logs`)** *(Hoàn thành: 2026-12-26)*
   - **Phạm vi**: `backend/src/validators/schemas.ts`, `backend/src/services/audit.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Hỗ trợ query tùy chọn `entity`, `action`, `from`, `to` (chuẩn múi giờ UTC+7, validate `from <= to`), giữ nguyên tương thích ngược khi không truyền query. Bổ sung test tích hợp kiểm chứng các bộ lọc.
   - **Commit gợi ý**: `feat(backend): hỗ trợ lọc khoảng ngày, đối tượng và hành động cho API audit-logs`

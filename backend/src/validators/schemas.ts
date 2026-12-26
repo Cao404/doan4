@@ -66,10 +66,18 @@ const reportDate=(endOfDay=false)=>z.preprocess(value=>{
   }
   return value;
 },z.coerce.date().optional());
+const optionalFilterText=(max:number)=>z.preprocess(v=>v===null||(typeof v==='string'&&v.trim()==='')?undefined:v,z.string().trim().min(1).max(max).optional());
+const validateDateRange=(value:{from?:Date;to?:Date},ctx:z.RefinementCtx)=>{
+  if(value.from&&value.to&&value.from>value.to)ctx.addIssue({code:'custom',path:['to'],message:'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu'});
+};
 export const reportQuery=z.object({
   from:reportDate(false),
   to:reportDate(true),
   vehicleType:z.preprocess(v=>v===''||v===null?undefined:v,z.enum(['MOTORBIKE','CAR','BICYCLE','ELECTRIC_BIKE']).optional()),
-}).superRefine((value,ctx)=>{
-  if(value.from&&value.to&&value.from>value.to)ctx.addIssue({code:'custom',path:['to'],message:'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu'});
-});
+}).superRefine(validateDateRange);
+export const auditLogQuery=z.object({
+  entity:optionalFilterText(80),
+  action:optionalFilterText(80),
+  from:reportDate(false),
+  to:reportDate(true),
+}).superRefine(validateDateRange);
