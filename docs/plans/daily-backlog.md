@@ -110,7 +110,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Hỗ trợ cờ `--json` xuất báo cáo máy đọc được, bổ sung kiểm tra chỉ đọc đối với `openVehicleKey` lệch trạng thái `PARKING`, vé `ACTIVE` bị mất `activeVehicleKey`, và đếm tổng số `AuditLog` theo hành động.
   - **Commit gợi ý**: `feat(backend): mở rộng script audit-data hỗ trợ xuất JSON và kiểm tra khóa toàn vẹn`
 
-- [ ] **Mục 20 — Tài liệu quy chuẩn bảo mật, khóa đồng thời & kiểm toán giao dịch**
+- [x] **Mục 20 — Tài liệu quy chuẩn bảo mật, khóa đồng thời & kiểm toán giao dịch** *(Hoàn thành: 2026-12-27)*
   - **Phạm vi**: `docs/architecture/security-and-audit.md`.
   - **Nội dung**: Tài liệu hóa cơ chế JWT access/refresh rotation, bcrypt cost 12, rate limiting, chống IDOR theo vai trò, khóa bi quan MariaDB + unique keys chống race condition, và ma trận sự kiện `AuditLog`.
   - **Commit gợi ý**: `docs(security): bổ sung tài liệu kiến trúc bảo mật, chống race condition và kiểm toán`
