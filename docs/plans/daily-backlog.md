@@ -100,7 +100,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Truyền tham số `entity`, `action`, `from`, `to` lên `getAuditLogs`, thêm ô chọn Từ ngày / Đến ngày, nút Lọc & Đặt lại trên trang `AuditLogs`.
   - **Commit gợi ý**: `feat(web-admin): bổ sung bộ lọc khoảng ngày và hành động trên trang nhật ký kiểm toán`
 
-- [ ] **Mục 18 — Hộp thoại xem chi tiết bản ghi kiểm toán (JSON `metadata`) trên `AuditLogs`**
+- [x] **Mục 18 — Hộp thoại xem chi tiết bản ghi kiểm toán (JSON `metadata`) trên `AuditLogs`** *(Hoàn thành: 2026-12-27)*
   - **Phạm vi**: `web-admin/src/pages/AuditLogs/index.jsx`, `web-admin/src/styles.css`.
   - **Nội dung**: Thêm nút "Chi tiết" ở mỗi dòng bảng `AuditLogs` mở Dialog hiển thị đầy đủ thông tin người thực hiện, đối tượng, lý do và khối `<pre>` định dạng đẹp dữ liệu JSON `metadata`.
   - **Commit gợi ý**: `feat(web-admin): thêm hộp thoại xem chi tiết metadata cho bản ghi kiểm toán`

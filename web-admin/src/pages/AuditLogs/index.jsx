@@ -1,6 +1,14 @@
 import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { Button } from '@fluentui/react-components';
-import { ArrowCounterClockwise, DownloadSimple, Funnel } from '@phosphor-icons/react';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+} from '@fluentui/react-components';
+import { ArrowCounterClockwise, Copy, DownloadSimple, Eye, Funnel } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
@@ -83,6 +91,7 @@ export default function AuditLogs() {
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState(null);
+  const [detailLog, setDetailLog] = useState(null);
 
   const actionOptions = useMemo(() => {
     const known = new Set(ACTIONS.map((item) => item.value));
@@ -163,7 +172,44 @@ export default function AuditLogs() {
       ),
     },
     { key: 'reason', label: 'Lý do / Ghi chú', render: (r) => <span className="truncate-cell">{r.reason || '-'}</span> },
+    {
+      key: 'detail',
+      label: 'Chi tiết',
+      render: (r) => (
+        <Button
+          size="small"
+          appearance="subtle"
+          icon={<Eye />}
+          onClick={(e) => {
+            e.stopPropagation();
+            setFocusedId(r.id);
+            setDetailLog(r);
+          }}
+        >
+          Chi tiết
+        </Button>
+      ),
+    },
   ];
+
+  const detailMetadataText = useMemo(() => {
+    if (!detailLog || detailLog.metadata === null || detailLog.metadata === undefined) return '';
+    try {
+      return JSON.stringify(detailLog.metadata, null, 2);
+    } catch {
+      return String(detailLog.metadata);
+    }
+  }, [detailLog]);
+
+  const handleCopyMetadata = async () => {
+    if (!detailMetadataText) return;
+    try {
+      await navigator.clipboard.writeText(detailMetadataText);
+      toast.success('Đã sao chép dữ liệu JSON metadata.');
+    } catch {
+      toast.error('Không thể sao chép vào bộ nhớ tạm.');
+    }
+  };
 
   const handleExportCsv = () => {
     const rows = [
@@ -288,6 +334,70 @@ export default function AuditLogs() {
           />
         </div>
       </section>
+      <Dialog open={Boolean(detailLog)} onOpenChange={(_, data) => !data.open && setDetailLog(null)}>
+        <DialogSurface className="audit-detail-dialog">
+          <DialogBody>
+            <DialogTitle>Chi tiết bản ghi kiểm toán {detailLog ? `#${detailLog.id}` : ''}</DialogTitle>
+            <DialogContent>
+              {detailLog && (
+                <div className="audit-detail-body">
+                  <div className="audit-detail-grid">
+                    <div className="audit-detail-item">
+                      <span>Thời điểm</span>
+                      <strong className="mono">{formatDate(detailLog.createdAt, true)}</strong>
+                    </div>
+                    <div className="audit-detail-item">
+                      <span>Vai trò</span>
+                      <div>
+                        <StatusBadge status={detailLog.actorRole} />
+                      </div>
+                    </div>
+                    <div className="audit-detail-item">
+                      <span>Người thực hiện</span>
+                      <strong>{detailLog.actor?.fullName || 'Hệ thống / Cron'}</strong>
+                      <small>{detailLog.actor?.email || 'Tác vụ tự động'}</small>
+                    </div>
+                    <div className="audit-detail-item">
+                      <span>Hành động</span>
+                      <strong className="mono">{detailLog.action}</strong>
+                    </div>
+                    <div className="audit-detail-item">
+                      <span>Đối tượng</span>
+                      <strong className="mono">
+                        {detailLog.entity} #{detailLog.entityId}
+                      </strong>
+                    </div>
+                    <div className="audit-detail-item full-span">
+                      <span>Lý do / Ghi chú</span>
+                      <p>{detailLog.reason || 'Không có ghi chú'}</p>
+                    </div>
+                  </div>
+                  <div className="audit-json-section">
+                    <div className="audit-json-header">
+                      <span>Dữ liệu JSON metadata</span>
+                      {detailMetadataText && (
+                        <Button size="small" appearance="subtle" icon={<Copy />} onClick={handleCopyMetadata}>
+                          Sao chép JSON
+                        </Button>
+                      )}
+                    </div>
+                    {detailMetadataText ? (
+                      <pre className="audit-json-pre">{detailMetadataText}</pre>
+                    ) : (
+                      <div className="audit-json-empty">Không có dữ liệu metadata đính kèm cho bản ghi này.</div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button appearance="primary" onClick={() => setDetailLog(null)}>
+                Đóng
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
     </div>
   );
 }

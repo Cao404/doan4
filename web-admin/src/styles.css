@@ -1814,6 +1814,104 @@ button {
   max-width: 620px !important;
 }
 
+.audit-detail-dialog {
+  max-width: 680px !important;
+  width: min(680px, calc(100vw - 24px)) !important;
+}
+
+.audit-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 6px;
+}
+
+.audit-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.audit-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+.audit-detail-item.full-span {
+  grid-column: 1 / -1;
+}
+
+.audit-detail-item > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.audit-detail-item > strong,
+.audit-detail-item > p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.audit-detail-item > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-json-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-json-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audit-json-header > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.audit-json-pre {
+  margin: 0;
+  padding: 14px;
+  max-height: 280px;
+  overflow: auto;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font: 500 12.5px/1.55 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.audit-json-empty {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .fui-DialogSurface {
   border-radius: 20px !important;
 }
@@ -3437,6 +3535,12 @@ button {
     grid-template-columns: 1fr;
   }
   .form-grid .full-span {
+    grid-column: auto;
+  }
+  .audit-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .audit-detail-item.full-span {
     grid-column: auto;
   }
   .login-form-wrap {
