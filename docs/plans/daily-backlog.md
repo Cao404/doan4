@@ -105,7 +105,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Thêm nút "Chi tiết" ở mỗi dòng bảng `AuditLogs` mở Dialog hiển thị đầy đủ thông tin người thực hiện, đối tượng, lý do và khối `<pre>` định dạng đẹp dữ liệu JSON `metadata`.
   - **Commit gợi ý**: `feat(web-admin): thêm hộp thoại xem chi tiết metadata cho bản ghi kiểm toán`
 
-- [ ] **Mục 19 — Nâng cấp script kiểm toán dữ liệu `backend/scripts/audit-data.ts`**
+- [x] **Mục 19 — Nâng cấp script kiểm toán dữ liệu `backend/scripts/audit-data.ts`** *(Hoàn thành: 2026-12-27)*
   - **Phạm vi**: `backend/scripts/audit-data.ts`.
   - **Nội dung**: Hỗ trợ cờ `--json` xuất báo cáo máy đọc được, bổ sung kiểm tra chỉ đọc đối với `openVehicleKey` lệch trạng thái `PARKING`, vé `ACTIVE` bị mất `activeVehicleKey`, và đếm tổng số `AuditLog` theo hành động.
   - **Commit gợi ý**: `feat(backend): mở rộng script audit-data hỗ trợ xuất JSON và kiểm tra khóa toàn vẹn`
