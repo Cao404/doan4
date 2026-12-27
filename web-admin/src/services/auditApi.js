@@ -1,3 +1,6 @@
 import http, { dataOf } from './httpClient';
 
-export const getAuditLogs = () => http.get('/audit-logs').then(dataOf);
+const clean = (params = {}) =>
+  Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
+
+export const getAuditLogs = (params = {}) => http.get('/audit-logs', { params: clean(params) }).then(dataOf);

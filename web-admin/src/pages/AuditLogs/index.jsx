@@ -1,6 +1,6 @@
-import { lazy, useEffect, useMemo, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
-import { DownloadSimple } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, DownloadSimple, Funnel } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
@@ -14,25 +14,90 @@ import { exportCsv, getCsvDateSuffix } from '../../utils/exportCsv';
 
 const AuditLedger3D = lazy(() => import('../../components/three/AuditLedger3D'));
 
-const ENTITIES = ['ALL', 'ParkingRegistration', 'Payment', 'ParkingTicket', 'ParkingSession', 'Violation', 'PriceConfig', 'User'];
+const ENTITIES = [
+  'ALL',
+  'ParkingRegistration',
+  'Payment',
+  'ParkingTicket',
+  'ParkingSession',
+  'Violation',
+  'PriceConfig',
+  'ParkingArea',
+  'Resident',
+  'User',
+  'Notification',
+];
+
+const ACTIONS = [
+  { value: '', label: 'Tất cả hành động' },
+  { value: 'PARKING_CHECK_IN', label: 'PARKING_CHECK_IN — Xe vào bãi' },
+  { value: 'PARKING_CHECK_OUT', label: 'PARKING_CHECK_OUT — Xe ra bãi' },
+  { value: 'PARKING_MANUAL_CHECKOUT', label: 'PARKING_MANUAL_CHECKOUT — Xác minh xe ra' },
+  { value: 'PARKING_CORRECTION', label: 'PARKING_CORRECTION — Hiệu chỉnh lượt xe' },
+  { value: 'REGISTRATION_CREATE', label: 'REGISTRATION_CREATE — Tạo hồ sơ đăng ký' },
+  { value: 'REGISTRATION_APPROVE', label: 'REGISTRATION_APPROVE — Duyệt hồ sơ' },
+  { value: 'REGISTRATION_REJECT', label: 'REGISTRATION_REJECT — Từ chối hồ sơ' },
+  { value: 'REGISTRATION_CANCEL', label: 'REGISTRATION_CANCEL — Hủy hồ sơ' },
+  { value: 'REGISTRATION_EXPIRED', label: 'REGISTRATION_EXPIRED — Hồ sơ hết hạn thanh toán' },
+  { value: 'RENEWAL_CANCELLED_WITH_PREVIOUS_TICKET', label: 'RENEWAL_CANCELLED_WITH_PREVIOUS_TICKET — Hủy gia hạn chưa thu' },
+  { value: 'PAYMENT_CREATE', label: 'PAYMENT_CREATE — Tạo giao dịch thanh toán' },
+  { value: 'PAYMENT_CONFIRM', label: 'PAYMENT_CONFIRM — Xác nhận thu tiền' },
+  { value: 'PAYMENT_PAID', label: 'PAYMENT_PAID — Chuyển trạng thái đã thu' },
+  { value: 'PAYMENT_FAILED', label: 'PAYMENT_FAILED — Chuyển trạng thái thất bại' },
+  { value: 'PAYMENT_REFUNDED', label: 'PAYMENT_REFUNDED — Hoàn tiền giao dịch' },
+  { value: 'TICKET_ACTIVATE', label: 'TICKET_ACTIVATE — Kích hoạt vé tháng' },
+  { value: 'TICKET_EXPIRE', label: 'TICKET_EXPIRE — Hết hạn vé tháng' },
+  { value: 'QR_LOST', label: 'QR_LOST — Báo mất QR' },
+  { value: 'QR_REGENERATE', label: 'QR_REGENERATE — Cấp lại QR' },
+  { value: 'VIOLATION_CREATE', label: 'VIOLATION_CREATE — Lập biên bản vi phạm' },
+  { value: 'VIOLATION_UPDATE', label: 'VIOLATION_UPDATE — Cập nhật vi phạm' },
+  { value: 'VIOLATION_RESOLVE', label: 'VIOLATION_RESOLVE — Xử lý vi phạm' },
+  { value: 'NOTIFICATION_BROADCAST', label: 'NOTIFICATION_BROADCAST — Phát thông báo' },
+  { value: 'PRICE_CREATE', label: 'PRICE_CREATE — Tạo bảng giá' },
+  { value: 'PRICE_UPDATE', label: 'PRICE_UPDATE — Cập nhật bảng giá' },
+  { value: 'PRICE_DELETE', label: 'PRICE_DELETE — Xóa bảng giá' },
+  { value: 'AREA_UPDATE', label: 'AREA_UPDATE — Cập nhật bãi xe' },
+  { value: 'RESIDENT_CREATE', label: 'RESIDENT_CREATE — Tạo hồ sơ cư dân' },
+  { value: 'RESIDENT_UPDATE', label: 'RESIDENT_UPDATE — Cập nhật cư dân' },
+  { value: 'ACCOUNT_CREATE', label: 'ACCOUNT_CREATE — Tạo tài khoản nhân sự' },
+  { value: 'ACCOUNT_UPDATE', label: 'ACCOUNT_UPDATE — Cập nhật tài khoản' },
+  { value: 'USER_CHANGE_PASSWORD', label: 'USER_CHANGE_PASSWORD — Đổi mật khẩu' },
+  { value: 'USER_UPDATE_PROFILE', label: 'USER_UPDATE_PROFILE — Cập nhật hồ sơ cá nhân' },
+  { value: 'USER_LOGOUT_ALL', label: 'USER_LOGOUT_ALL — Đăng xuất mọi thiết bị' },
+];
+
+const INITIAL_FILTERS = { entity: 'ALL', action: '', from: '', to: '' };
+
+const toApiParams = (f) => ({
+  entity: f.entity !== 'ALL' ? f.entity : undefined,
+  action: f.action || undefined,
+  from: f.from || undefined,
+  to: f.to || undefined,
+});
 
 export default function AuditLogs() {
-  const { items, loading, error, refresh } = useResource(getAuditLogs);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
+  const loader = useCallback(() => getAuditLogs(toApiParams(appliedFilters)), [appliedFilters]);
+  const { items, loading, error, refresh } = useResource(loader);
   const toast = useToast();
   const [query, setQuery] = useState('');
-  const [entity, setEntity] = useState('ALL');
   const [focusedId, setFocusedId] = useState(null);
+
+  const actionOptions = useMemo(() => {
+    const known = new Set(ACTIONS.map((item) => item.value));
+    const extras = [...new Set(items.map((row) => row.action).filter((code) => code && !known.has(code)))].sort();
+    return [...ACTIONS, ...extras.map((code) => ({ value: code, label: code }))];
+  }, [items]);
 
   const filtered = useMemo(
     () =>
-      items.filter(
-        (r) =>
-          (entity === 'ALL' || r.entity === entity) &&
-          `${r.action} ${r.entity} ${r.entityId} ${r.reason || ''} ${r.actor?.fullName || ''} ${r.actor?.email || ''}`
-            .toLowerCase()
-            .includes(query.toLowerCase()),
+      items.filter((r) =>
+        `${r.action} ${r.entity} ${r.entityId} ${r.reason || ''} ${r.actor?.fullName || ''} ${r.actor?.email || ''}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
       ),
-    [items, query, entity],
+    [items, query],
   );
 
   useEffect(() => {
@@ -47,6 +112,32 @@ export default function AuditLogs() {
     () => filtered.find((r) => r.id === focusedId) || filtered[0] || null,
     [filtered, focusedId],
   );
+
+  const handleApplyFilters = (e) => {
+    e.preventDefault();
+    if (filters.from && filters.to && filters.from > filters.to) {
+      toast.error('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.');
+      return;
+    }
+    setAppliedFilters({ ...filters });
+  };
+
+  const handleResetFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setAppliedFilters(INITIAL_FILTERS);
+    setQuery('');
+  };
+
+  const hasActiveFilters =
+    filters.entity !== 'ALL' ||
+    Boolean(filters.action) ||
+    Boolean(filters.from) ||
+    Boolean(filters.to) ||
+    appliedFilters.entity !== 'ALL' ||
+    Boolean(appliedFilters.action) ||
+    Boolean(appliedFilters.from) ||
+    Boolean(appliedFilters.to) ||
+    Boolean(query);
 
   const columns = [
     { key: 'time', label: 'Thời điểm', render: (r) => <span className="mono">{formatDate(r.createdAt, true)}</span> },
@@ -109,15 +200,75 @@ export default function AuditLogs() {
       <Scene3DLoader label="Đang tải chuỗi khối kiểm toán 3D...">
         <AuditLedger3D logs={filtered} selectedLog={focusedLog} onSelectLog={(row) => setFocusedId(row.id)} />
       </Scene3DLoader>
-      <Toolbar query={query} onQuery={setQuery} placeholder="Tìm hành động, mã đối tượng, người thao tác, lý do">
-        <select value={entity} onChange={(e) => setEntity(e.target.value)}>
-          {ENTITIES.map((item) => (
-            <option key={item} value={item}>
-              {item === 'ALL' ? 'Tất cả đối tượng' : item}
-            </option>
-          ))}
-        </select>
-      </Toolbar>
+      <section className="bezel-shell">
+        <form className="bezel-core report-filter-bar" onSubmit={handleApplyFilters}>
+          <div className="report-filter-fields audit-filter-fields">
+            <label>
+              <span>Đối tượng</span>
+              <select
+                aria-label="Đối tượng"
+                value={filters.entity}
+                onChange={(e) => setFilters((prev) => ({ ...prev, entity: e.target.value }))}
+              >
+                {ENTITIES.map((item) => (
+                  <option key={item} value={item}>
+                    {item === 'ALL' ? 'Tất cả đối tượng' : item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Hành động</span>
+              <select
+                aria-label="Hành động"
+                value={filters.action}
+                onChange={(e) => setFilters((prev) => ({ ...prev, action: e.target.value }))}
+              >
+                {actionOptions.map((item) => (
+                  <option key={item.value || 'ALL'} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Từ ngày</span>
+              <input
+                type="date"
+                aria-label="Từ ngày"
+                value={filters.from}
+                max={filters.to || undefined}
+                onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value }))}
+              />
+            </label>
+            <label>
+              <span>Đến ngày</span>
+              <input
+                type="date"
+                aria-label="Đến ngày"
+                value={filters.to}
+                min={filters.from || undefined}
+                onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value }))}
+              />
+            </label>
+            <div className="audit-filter-buttons">
+              <Button appearance="primary" type="submit" icon={<Funnel />} disabled={loading}>
+                Lọc
+              </Button>
+              <Button
+                appearance="secondary"
+                type="button"
+                icon={<ArrowCounterClockwise />}
+                onClick={handleResetFilters}
+                disabled={loading || !hasActiveFilters}
+              >
+                Đặt lại
+              </Button>
+            </div>
+          </div>
+        </form>
+      </section>
+      <Toolbar query={query} onQuery={setQuery} placeholder="Tìm nhanh theo hành động, mã đối tượng, người thao tác, lý do" />
       {error && <div className="error-banner">{error}</div>}
       <section className="bezel-shell">
         <div className="bezel-core data-panel">

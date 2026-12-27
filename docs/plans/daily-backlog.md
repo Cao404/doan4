@@ -95,7 +95,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Hỗ trợ query tùy chọn `entity`, `action`, `from`, `to` (chuẩn múi giờ UTC+7, validate `from <= to`), giữ nguyên tương thích ngược khi không truyền query. Bổ sung test tích hợp kiểm chứng các bộ lọc.
   - **Commit gợi ý**: `feat(backend): hỗ trợ lọc khoảng ngày, đối tượng và hành động cho API audit-logs`
 
-- [ ] **Mục 17 — Giao diện lọc khoảng ngày & loại hành động trên trang `AuditLogs`**
+- [x] **Mục 17 — Giao diện lọc khoảng ngày & loại hành động trên trang `AuditLogs`** *(Hoàn thành: 2026-12-27)*
   - **Phạm vi**: `web-admin/src/services/auditApi.js`, `web-admin/src/pages/AuditLogs/index.jsx`.
   - **Nội dung**: Truyền tham số `entity`, `action`, `from`, `to` lên `getAuditLogs`, thêm ô chọn Từ ngày / Đến ngày, nút Lọc & Đặt lại trên trang `AuditLogs`.
   - **Commit gợi ý**: `feat(web-admin): bổ sung bộ lọc khoảng ngày và hành động trên trang nhật ký kiểm toán`
