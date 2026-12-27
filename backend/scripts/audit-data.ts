@@ -1,4 +1,5 @@
 import { prisma } from '../src/config/database.js';
+import { ACTIVE_TICKET_KEY, OPEN_SESSION_KEY } from '../src/constants/index.js';
 import { occupiedVehicles, peakOccupancy, reservationIntervals } from '../src/services/business-rules.js';
 
 // Read-only diagnostics. Never infer or rewrite a historical checkout from elapsed time.
@@ -58,7 +59,7 @@ try {
   const openVehicleKeyMismatches = parkingOrKeyedSessions
     .filter((session) =>
       session.status === 'PARKING'
-        ? session.openVehicleKey !== `OPEN:${session.vehicleId}`
+        ? session.openVehicleKey !== OPEN_SESSION_KEY(session.vehicleId)
         : session.openVehicleKey !== null,
     )
     .map((session) => ({
@@ -66,17 +67,17 @@ try {
       vehicleId: session.vehicleId,
       status: session.status,
       openVehicleKey: session.openVehicleKey,
-      expectedKey: session.status === 'PARKING' ? `OPEN:${session.vehicleId}` : null,
+      expectedKey: session.status === 'PARKING' ? OPEN_SESSION_KEY(session.vehicleId) : null,
     }));
 
   const activeTicketsMissingKey = activeTickets
-    .filter((ticket) => ticket.activeVehicleKey !== `ACTIVE:${ticket.vehicleId}`)
+    .filter((ticket) => ticket.activeVehicleKey !== ACTIVE_TICKET_KEY(ticket.vehicleId))
     .map((ticket) => ({
       id: ticket.id,
       vehicleId: ticket.vehicleId,
       status: ticket.status,
       activeVehicleKey: ticket.activeVehicleKey,
-      expectedKey: `ACTIVE:${ticket.vehicleId}`,
+      expectedKey: ACTIVE_TICKET_KEY(ticket.vehicleId),
     }));
 
   const auditLogsByAction = auditLogGroups.map((group) => ({
