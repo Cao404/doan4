@@ -238,4 +238,27 @@ describe('Business exception audit',()=>{
     expect((await request(app).get('/api/v1/tickets?status=INVALID').set(auth(manager))).status).toBe(422);
     expect((await request(app).get('/api/v1/tickets?expiringDays=0').set(auth(manager))).status).toBe(422);
   });
+  it('VIOLATION: lọc biên bản theo status, type, khoảng ngày và bảo toàn phạm vi RESIDENT',async()=>{
+    const openVio=await request(app).post('/api/v1/violations').set(auth(guard)).send({vehicleId:vehicleB,type:'UNAUTHORIZED_VEHICLE',description:'Xe chưa quét QR cổng vào',requestId:`vio-filter-${stamp}`});
+    expect(openVio.status).toBe(201);
+    const todayVn=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const resolvedOther=await request(app).get(`/api/v1/violations?status=RESOLVED&type=OTHER&from=${todayVn}&to=${todayVn}`).set(auth(manager));
+    expect(resolvedOther.status).toBe(200);
+    expect(resolvedOther.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(resolvedOther.body.data.every((x:any)=>x.status==='RESOLVED'&&x.type==='OTHER')).toBe(true);
+    const openList=await request(app).get('/api/v1/violations?status=OPEN&type=UNAUTHORIZED_VEHICLE').set(auth(guard));
+    expect(openList.status).toBe(200);
+    expect(openList.body.data.some((x:any)=>x.id===openVio.body.data.id)).toBe(true);
+    expect(openList.body.data.every((x:any)=>x.status==='OPEN'&&x.type==='UNAUTHORIZED_VEHICLE')).toBe(true);
+    const pastEmpty=await request(app).get('/api/v1/violations?from=2020-01-01&to=2020-01-02').set(auth(manager));
+    expect(pastEmpty.status).toBe(200);
+    expect(pastEmpty.body.data).toHaveLength(0);
+    const resident5=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(resident5.status).toBe(200);
+    const isolated=await request(app).get('/api/v1/violations?status=OPEN&type=UNAUTHORIZED_VEHICLE').set(auth(resident5.body.data.accessToken));
+    expect(isolated.status).toBe(200);
+    expect(isolated.body.data.some((x:any)=>x.id===openVio.body.data.id)).toBe(false);
+    expect((await request(app).get('/api/v1/violations?status=INVALID').set(auth(manager))).status).toBe(422);
+    expect((await request(app).get('/api/v1/violations?from=2026-12-28&to=2026-12-27').set(auth(manager))).status).toBe(422);
+  });
 });

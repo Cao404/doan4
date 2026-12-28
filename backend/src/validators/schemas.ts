@@ -105,3 +105,9 @@ export const ticketQuery=z.object({
   areaId:optionalPositiveInt(),
   expiringDays:z.preprocess(v=>v===''||v===null||v===undefined?undefined:v,z.coerce.number().int().min(1).max(3650).optional()),
 });
+export const violationQuery=z.object({
+  status:optionalEnum(['OPEN','RESOLVED']),
+  type:optionalEnum(['INVALID_QR','EXPIRED_TICKET','WRONG_VEHICLE','UNAUTHORIZED_VEHICLE','OTHER']),
+  from:reportDate(false),
+  to:reportDate(true),
+}).superRefine(validateDateRange);

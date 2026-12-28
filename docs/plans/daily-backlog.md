@@ -139,7 +139,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Hỗ trợ lọc tùy chọn `status`, `areaId`, `expiringDays` (vé còn hiệu lực sắp hết hạn trong N ngày) trên `GET /api/v1/tickets`. Thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm bộ lọc trạng thái, bãi xe và vé sắp hết hạn cho API vé tháng`
 
-- [ ] **Mục 25 — Hỗ trợ lọc server-side cho `GET /api/v1/violations`**
+- [x] **Mục 25 — Hỗ trợ lọc server-side cho `GET /api/v1/violations`** *(Hoàn thành: 2026-12-28)*
   - **Phạm vi**: `backend/src/validators/schemas.ts`, `backend/src/services/violation.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Hỗ trợ lọc tùy chọn `status`, `type`, `from`, `to` trên `GET /api/v1/violations`, bảo toàn phạm vi sở hữu theo vai trò. Thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm bộ lọc trạng thái, loại vi phạm và thời gian cho API vi phạm`

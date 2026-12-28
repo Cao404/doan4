@@ -1,11 +1,30 @@
 import { prisma } from '../config/database.js';
 import { AppError, forbidden, notFound } from '../utils/app-error.js';
+import { dateRange } from '../utils/date.js';
 import { notificationService } from './notification.service.js';
 import { auditService } from './audit.service.js';
 import { lockVehicle, transactionOptions } from './business-rules.js';
 const ticketSummary = { select: { id: true, ticketCode: true, status: true } };
+export type ViolationFilter = {
+  status?: 'OPEN' | 'RESOLVED';
+  type?: 'INVALID_QR' | 'EXPIRED_TICKET' | 'WRONG_VEHICLE' | 'UNAUTHORIZED_VEHICLE' | 'OTHER';
+  from?: Date;
+  to?: Date;
+};
 export const violationService = {
-  list(auth:any){return prisma.violation.findMany({where:auth.role==='RESIDENT'?{vehicle:{residentId:auth.residentId}}:{},include:{vehicle:true,ticket:ticketSummary,guard:{select:{fullName:true}},resolvedBy:{select:{fullName:true}}},orderBy:{occurredAt:'desc'}});},
+  list(auth:any, filter: ViolationFilter = {}){
+    const occurredAt = dateRange(filter.from, filter.to);
+    return prisma.violation.findMany({
+      where:{
+        ...(auth.role==='RESIDENT'?{vehicle:{residentId:auth.residentId}}:{}),
+        ...(filter.status?{status:filter.status}:{}),
+        ...(filter.type?{type:filter.type}:{}),
+        ...(occurredAt?{occurredAt}:{}),
+      },
+      include:{vehicle:true,ticket:ticketSummary,guard:{select:{fullName:true}},resolvedBy:{select:{fullName:true}}},
+      orderBy:{occurredAt:'desc'},
+    });
+  },
   async get(auth:any,id:number){const row=await prisma.violation.findUnique({where:{id},include:{vehicle:true,ticket:ticketSummary}});if(!row)throw notFound('Vi phạm');if(auth.role==='RESIDENT'){if(row.vehicle.residentId!==auth.residentId)throw forbidden();}return row;},
   async create(actor:any,input:any){
     const result=await prisma.$transaction(async tx=>{
