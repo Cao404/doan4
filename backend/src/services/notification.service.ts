@@ -128,6 +128,10 @@ export const notificationService = {
   list(userId: number) {
     return prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } });
   },
+  async unreadCount(userId: number) {
+    const unreadCount = await prisma.notification.count({ where: { userId, readAt: null } });
+    return { unreadCount };
+  },
   read(userId: number, id: number) {
     return prisma.notification.updateMany({ where: { id, userId }, data: { readAt: new Date() } });
   },

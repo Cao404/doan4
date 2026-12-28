@@ -310,4 +310,28 @@ describe('Business exception audit',()=>{
     expect(targetArea.nearCapacity).toBe(true);
     expect(forecast.body.data.summary.nearCapacityAreas).toBeGreaterThanOrEqual(1);
   });
+  it('NOTIFICATION: đếm nhanh số thông báo chưa đọc và cập nhật sau khi đọc',async()=>{
+    expect((await request(app).get('/api/v1/notifications/unread-count')).status).toBe(401);
+    const resident5Login=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(resident5Login.status).toBe(200);
+    const token=resident5Login.body.data.accessToken;
+    const resident5Profile=await prisma.resident.findUniqueOrThrow({where:{userId:resident5Login.body.data.user.id}});
+    await request(app).patch('/api/v1/notifications/read-all').set(auth(token));
+    const b1=await request(app).post('/api/v1/notifications/broadcast').set(auth(manager)).send({audience:'RESIDENT',residentId:resident5Profile.id,type:'SYSTEM',title:'Thông báo 1',message:'Nội dung thông báo kiểm thử 1'});
+    expect(b1.status).toBe(201);
+    const b2=await request(app).post('/api/v1/notifications/broadcast').set(auth(manager)).send({audience:'RESIDENT',residentId:resident5Profile.id,type:'SYSTEM',title:'Thông báo 2',message:'Nội dung thông báo kiểm thử 2'});
+    expect(b2.status).toBe(201);
+    const countBefore=await request(app).get('/api/v1/notifications/unread-count').set(auth(token));
+    expect(countBefore.status).toBe(200);
+    expect(countBefore.body.data.unreadCount).toBe(2);
+    const list=await request(app).get('/api/v1/notifications').set(auth(token));
+    expect(list.status).toBe(200);
+    const firstId=list.body.data[0].id;
+    await request(app).patch(`/api/v1/notifications/${firstId}/read`).set(auth(token));
+    const countAfterOne=await request(app).get('/api/v1/notifications/unread-count').set(auth(token));
+    expect(countAfterOne.body.data.unreadCount).toBe(1);
+    await request(app).patch('/api/v1/notifications/read-all').set(auth(token));
+    const countAfterAll=await request(app).get('/api/v1/notifications/unread-count').set(auth(token));
+    expect(countAfterAll.body.data.unreadCount).toBe(0);
+  });
 });

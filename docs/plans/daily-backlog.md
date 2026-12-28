@@ -159,7 +159,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Dựa trên các vé đang hiệu lực/chờ hiệu lực và hồ sơ đã duyệt còn hạn thanh toán, tính công suất chiếm chỗ đỉnh từng bãi xe cho 30 ngày tới để BQL chủ động điều phối. Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API dự báo công suất đặt chỗ 30 ngày tới theo bãi xe`
 
-- [ ] **Mục 29 — API đếm số thông báo chưa đọc (`GET /api/v1/notifications/unread-count`)**
+- [x] **Mục 29 — API đếm số thông báo chưa đọc (`GET /api/v1/notifications/unread-count`)** *(Hoàn thành: 2026-12-29)*
   - **Phạm vi**: `backend/src/services/notification.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/src/config/swagger.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Trả về `{ unreadCount }` nhanh bằng `prisma.notification.count` để Header Web Admin và App di động cập nhật badge mà không phải tải hàng trăm bản ghi. Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API đếm nhanh số thông báo chưa đọc`
