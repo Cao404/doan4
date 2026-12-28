@@ -1,9 +1,12 @@
 import { prisma } from '../config/database.js';
 import { OPEN_SESSION_KEY } from '../constants/index.js';
 import { AppError, notFound } from '../utils/app-error.js';
+import { dateRange } from '../utils/date.js';
 import { normalizePlate } from '../utils/security.js';
 import { auditService } from './audit.service.js';
 import { openSessionWhere, occupiedVehicles, lockArea, lockVehicle, syncVehicleTickets, transactionOptions } from './business-rules.js';
+
+export type ParkingSessionFilter = { status?: 'PARKING' | 'COMPLETED' | 'ABNORMAL'; areaId?: number; from?: Date; to?: Date };
 
 const sessionInclude = { vehicle: true, ticket: { select: { id: true, ticketCode: true, status: true, startDate: true, endDate: true } }, area: true, checkInGuard: { select: { fullName: true } }, checkOutGuard: { select: { fullName: true } } };
 type ParkingInput = { qrToken: string; gate: string; requestId?: string; vehicleId?: number; areaId?: number; licensePlate?: string };
@@ -97,7 +100,19 @@ export const parkingService = {
       return result;
     }, transactionOptions);
   },
-  list(auth: any) { return prisma.parkingSession.findMany({ where: auth.role === 'RESIDENT' ? { vehicle: { residentId: auth.residentId } } : {}, include: sessionInclude, orderBy: { checkInAt: 'desc' } }); },
+  list(auth: any, filter: ParkingSessionFilter = {}) {
+    const checkInAt = dateRange(filter.from, filter.to);
+    return prisma.parkingSession.findMany({
+      where: {
+        ...(auth.role === 'RESIDENT' ? { vehicle: { residentId: auth.residentId } } : {}),
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.areaId ? { areaId: filter.areaId } : {}),
+        ...(checkInAt ? { checkInAt } : {}),
+      },
+      include: sessionInclude,
+      orderBy: { checkInAt: 'desc' },
+    });
+  },
   async get(id: number) {
     const row = await prisma.parkingSession.findUnique({ where: { id }, include: sessionInclude });
     if (!row) throw notFound('Lượt ra vào');

@@ -154,4 +154,25 @@ describe('Business exception audit',()=>{
     const invalidDate=await request(app).get('/api/v1/audit-logs?from=2026-02-30').set(auth(admin));
     expect(invalidDate.status).toBe(422);
   });
+  it('PARKING: lọc lượt ra vào theo status, areaId, khoảng ngày và bảo toàn phạm vi RESIDENT',async()=>{
+    const todayVn=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const byArea=await request(app).get(`/api/v1/parking/sessions?areaId=${area}`).set(auth(manager));
+    expect(byArea.status).toBe(200);
+    expect(byArea.body.data.length).toBeGreaterThanOrEqual(3);
+    expect(byArea.body.data.every((x:any)=>x.areaId===area)).toBe(true);
+    const abnormalOnly=await request(app).get(`/api/v1/parking/sessions?status=ABNORMAL&areaId=${area}&from=${todayVn}&to=${todayVn}`).set(auth(guard));
+    expect(abnormalOnly.status).toBe(200);
+    expect(abnormalOnly.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(abnormalOnly.body.data.every((x:any)=>x.status==='ABNORMAL'&&x.areaId===area)).toBe(true);
+    const pastEmpty=await request(app).get('/api/v1/parking/sessions?from=2020-01-01&to=2020-01-02').set(auth(manager));
+    expect(pastEmpty.status).toBe(200);
+    expect(pastEmpty.body.data).toHaveLength(0);
+    const resident5=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(resident5.status).toBe(200);
+    const isolated=await request(app).get(`/api/v1/parking/sessions?areaId=${area}&status=ABNORMAL`).set(auth(resident5.body.data.accessToken));
+    expect(isolated.status).toBe(200);
+    expect(isolated.body.data).toHaveLength(0);
+    expect((await request(app).get('/api/v1/parking/sessions?status=INVALID').set(auth(manager))).status).toBe(422);
+    expect((await request(app).get('/api/v1/parking/sessions?from=2026-12-28&to=2026-12-27').set(auth(manager))).status).toBe(422);
+  });
 });

@@ -14,3 +14,10 @@ export const startOfDay = (date: Date) => {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - VN_OFFSET);
 };
 export const daysUntil = (date: Date, now = new Date()) => Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / 86400000);
+export const dateRange = (from?: Date, to?: Date) =>
+  from || to
+    ? {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      }
+    : undefined;
