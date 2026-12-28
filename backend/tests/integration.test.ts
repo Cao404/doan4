@@ -217,4 +217,25 @@ describe('Business exception audit',()=>{
     expect((await request(app).get('/api/v1/payments?method=CARD').set(auth(manager))).status).toBe(422);
     expect((await request(app).get('/api/v1/payments?from=2026-12-28&to=2026-12-27').set(auth(manager))).status).toBe(422);
   });
+  it('TICKET: lọc vé tháng theo status, areaId, expiringDays và bảo toàn phạm vi RESIDENT',async()=>{
+    const expiring=await request(app).get(`/api/v1/tickets?areaId=${area}&expiringDays=7`).set(auth(manager));
+    expect(expiring.status).toBe(200);
+    expect(expiring.body.data.some((x:any)=>x.id===ticketB)).toBe(true);
+    expect(expiring.body.data.every((x:any)=>x.status==='ACTIVE'&&x.areaId===area)).toBe(true);
+    const revoked=await request(app).get(`/api/v1/tickets?status=REVOKED&areaId=${area}`).set(auth(manager));
+    expect(revoked.status).toBe(200);
+    expect(revoked.body.data.some((x:any)=>x.id===ticketA)).toBe(true);
+    expect(revoked.body.data.every((x:any)=>x.status==='REVOKED'&&x.areaId===area)).toBe(true);
+    const expired=await request(app).get('/api/v1/tickets?status=EXPIRED').set(auth(manager));
+    expect(expired.status).toBe(200);
+    expect(expired.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(expired.body.data.every((x:any)=>x.status==='EXPIRED')).toBe(true);
+    const resident5=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(resident5.status).toBe(200);
+    const isolated=await request(app).get(`/api/v1/tickets?areaId=${area}&expiringDays=7`).set(auth(resident5.body.data.accessToken));
+    expect(isolated.status).toBe(200);
+    expect(isolated.body.data).toHaveLength(0);
+    expect((await request(app).get('/api/v1/tickets?status=INVALID').set(auth(manager))).status).toBe(422);
+    expect((await request(app).get('/api/v1/tickets?expiringDays=0').set(auth(manager))).status).toBe(422);
+  });
 });

@@ -100,3 +100,8 @@ export const paymentQuery=z.object({
   from:reportDate(false),
   to:reportDate(true),
 }).superRefine(validateDateRange);
+export const ticketQuery=z.object({
+  status:optionalEnum(['PENDING','ACTIVE','EXPIRED','LOCKED','CANCELLED','REVOKED']),
+  areaId:optionalPositiveInt(),
+  expiringDays:z.preprocess(v=>v===''||v===null||v===undefined?undefined:v,z.coerce.number().int().min(1).max(3650).optional()),
+});

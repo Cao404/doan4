@@ -9,6 +9,11 @@ import { auditService } from './audit.service.js';
 import { openSessionWhere, cancelUnpaidRenewals, assertCapacity, assertEligible, assertNoTicketOverlap, lockVehicle, registrationPeriod, syncVehicleTickets, transactionOptions } from './business-rules.js';
 
 const include = { vehicle: { include: { resident: { include: { user: { select: { fullName: true } } } } } }, plan: true, area: true, registration: true };
+export type TicketFilter = {
+  status?: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'LOCKED' | 'CANCELLED' | 'REVOKED';
+  areaId?: number;
+  expiringDays?: number;
+};
 const assertOwner = (auth: any, row: any) => {
   if (auth.role === 'RESIDENT' && row.vehicle.residentId === auth.residentId) return;
   if (['MANAGER', 'ADMIN'].includes(auth.role)) return;
@@ -22,10 +27,22 @@ async function lockedTicket(tx: any, id: number) {
   return tx.parkingTicket.findUniqueOrThrow({ where: { id }, include });
 }
 export const ticketService = {
-  async list(auth: any) {
-    const rows = await prisma.parkingTicket.findMany({ where: auth.role === 'RESIDENT' ? { vehicle: { residentId: auth.residentId } } : {}, select: { vehicleId: true }, distinct: ['vehicleId'] });
+  async list(auth: any, filter: TicketFilter = {}) {
+    const scopeWhere = auth.role === 'RESIDENT' ? { vehicle: { residentId: auth.residentId } } : {};
+    const rows = await prisma.parkingTicket.findMany({ where: scopeWhere, select: { vehicleId: true }, distinct: ['vehicleId'] });
     for (const row of rows) await prisma.$transaction(async tx => { await lockVehicle(tx, row.vehicleId); await syncVehicleTickets(tx, row.vehicleId); }, transactionOptions);
-    return prisma.parkingTicket.findMany({ where: auth.role === 'RESIDENT' ? { vehicle: { residentId: auth.residentId } } : {}, include, orderBy: { createdAt: 'desc' } });
+    const now = new Date();
+    const deadline = filter.expiringDays ? new Date(now.getTime() + filter.expiringDays * 86400000) : undefined;
+    return prisma.parkingTicket.findMany({
+      where: {
+        ...scopeWhere,
+        ...(filter.status ? { status: filter.status } : deadline ? { status: 'ACTIVE' } : {}),
+        ...(filter.areaId ? { areaId: filter.areaId } : {}),
+        ...(deadline ? { startDate: { lte: now }, endDate: { gt: now, lte: deadline } } : {}),
+      },
+      include,
+      orderBy: { createdAt: 'desc' },
+    });
   },
   async get(auth: any, id: number) {
     const before = await prisma.parkingTicket.findUnique({ where: { id }, include });
