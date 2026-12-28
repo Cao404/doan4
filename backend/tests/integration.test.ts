@@ -261,4 +261,22 @@ describe('Business exception audit',()=>{
     expect((await request(app).get('/api/v1/violations?status=INVALID').set(auth(manager))).status).toBe(422);
     expect((await request(app).get('/api/v1/violations?from=2026-12-28&to=2026-12-27').set(auth(manager))).status).toBe(422);
   });
+  it('REPORT: thống kê xu hướng doanh thu theo ngày UTC+7 và lọc vehicleType',async()=>{
+    expect((await request(app).get('/api/v1/reports/revenue-trend').set(auth(guard))).status).toBe(403);
+    const todayVn=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const trend=await request(app).get(`/api/v1/reports/revenue-trend?from=${todayVn}&to=${todayVn}`).set(auth(manager));
+    expect(trend.status).toBe(200);
+    expect(Array.isArray(trend.body.data.items)).toBe(true);
+    expect(trend.body.data.items.some((x:any)=>x.date===todayVn&&x.revenue>0&&x.count>=1)).toBe(true);
+    expect(trend.body.data.summary.totalRevenue).toBeGreaterThan(0);
+    expect(trend.body.data.summary.totalCount).toBeGreaterThanOrEqual(1);
+    const motorbikeOnly=await request(app).get(`/api/v1/reports/revenue-trend?from=${todayVn}&to=${todayVn}&vehicleType=MOTORBIKE`).set(auth(manager));
+    expect(motorbikeOnly.status).toBe(200);
+    expect(motorbikeOnly.body.data.summary.totalCount).toBeGreaterThanOrEqual(1);
+    const emptyPast=await request(app).get('/api/v1/reports/revenue-trend?from=2020-01-01&to=2020-01-02').set(auth(manager));
+    expect(emptyPast.status).toBe(200);
+    expect(emptyPast.body.data.items).toHaveLength(0);
+    expect(emptyPast.body.data.summary).toEqual({totalRevenue:0,totalCount:0});
+    expect((await request(app).get('/api/v1/reports/revenue-trend?from=2026-12-29&to=2026-12-28').set(auth(manager))).status).toBe(422);
+  });
 });

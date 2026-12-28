@@ -8,6 +8,9 @@ export type ReportFilter = {
   vehicleType?: VehicleType;
 };
 
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const toVnDateKey = (date: Date) => new Date(date.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+
 const dateRange = (from?: Date, to?: Date) =>
   from || to
     ? {
@@ -90,5 +93,49 @@ export const reportService = {
       },
       _count: true,
     });
+  },
+  async revenueTrend(filter: ReportFilter = {}) {
+    const paidAt = dateRange(filter.from, filter.to);
+    const payments = await prisma.payment.findMany({
+      where: {
+        status: 'PAID',
+        ...(paidAt ? { paidAt } : {}),
+        ...(filter.vehicleType ? { registration: { vehicle: { type: filter.vehicleType } } } : {}),
+      },
+      select: { amount: true, method: true, paidAt: true, createdAt: true },
+      orderBy: { paidAt: 'asc' },
+    });
+
+    const dailyMap = new Map<
+      string,
+      { date: string; revenue: number; count: number; cashRevenue: number; bankTransferRevenue: number }
+    >();
+
+    for (const payment of payments) {
+      const effectiveAt = payment.paidAt ?? payment.createdAt;
+      const date = toVnDateKey(effectiveAt);
+      const amount = Number(payment.amount);
+      const bucket = dailyMap.get(date) ?? {
+        date,
+        revenue: 0,
+        count: 0,
+        cashRevenue: 0,
+        bankTransferRevenue: 0,
+      };
+      bucket.revenue += amount;
+      bucket.count += 1;
+      if (payment.method === 'CASH') bucket.cashRevenue += amount;
+      else if (payment.method === 'BANK_TRANSFER') bucket.bankTransferRevenue += amount;
+      dailyMap.set(date, bucket);
+    }
+
+    const items = [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const totalRevenue = items.reduce((sum, item) => sum + item.revenue, 0);
+    const totalCount = items.reduce((sum, item) => sum + item.count, 0);
+
+    return {
+      items,
+      summary: { totalRevenue, totalCount },
+    };
   },
 };

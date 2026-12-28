@@ -144,7 +144,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Hỗ trợ lọc tùy chọn `status`, `type`, `from`, `to` trên `GET /api/v1/violations`, bảo toàn phạm vi sở hữu theo vai trò. Thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm bộ lọc trạng thái, loại vi phạm và thời gian cho API vi phạm`
 
-- [ ] **Mục 26 — API xu hướng doanh thu theo ngày (`GET /api/v1/reports/revenue-trend`)**
+- [x] **Mục 26 — API xu hướng doanh thu theo ngày (`GET /api/v1/reports/revenue-trend`)** *(Hoàn thành: 2026-12-29)*
   - **Phạm vi**: `backend/src/services/report.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/src/config/swagger.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Tổng hợp tổng tiền thực thu (`PAID`) và số giao dịch theo từng ngày (múi giờ UTC+7) dựa trên `reportQuery` (`from`, `to`, `vehicleType`). Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API thống kê xu hướng doanh thu theo ngày`
