@@ -296,4 +296,18 @@ describe('Business exception audit',()=>{
     expect(pastEmpty.body.data.summary).toEqual({totalCheckIns:0,totalCheckOuts:0,peakHour:null});
     expect((await request(app).get('/api/v1/reports/peak-hours?from=2026-12-29&to=2026-12-28').set(auth(manager))).status).toBe(422);
   });
+  it('REPORT: dự báo công suất đặt chỗ 30 ngày tới theo từng bãi xe',async()=>{
+    expect((await request(app).get('/api/v1/reports/capacity-forecast').set(auth(guard))).status).toBe(403);
+    const forecast=await request(app).get('/api/v1/reports/capacity-forecast').set(auth(manager));
+    expect(forecast.status).toBe(200);
+    expect(forecast.body.data.summary.horizonDays).toBe(30);
+    expect(Array.isArray(forecast.body.data.areas)).toBe(true);
+    const targetArea=forecast.body.data.areas.find((x:any)=>x.areaId===area);
+    expect(targetArea).toBeTruthy();
+    expect(targetArea.capacity).toBe(1);
+    expect(targetArea.peakReserved).toBeGreaterThanOrEqual(1);
+    expect(targetArea.utilizationRate).toBeGreaterThanOrEqual(100);
+    expect(targetArea.nearCapacity).toBe(true);
+    expect(forecast.body.data.summary.nearCapacityAreas).toBeGreaterThanOrEqual(1);
+  });
 });

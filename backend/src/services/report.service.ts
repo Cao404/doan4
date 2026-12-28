@@ -1,6 +1,6 @@
 import { prisma } from '../config/database.js';
 import type { VehicleType } from '../generated/prisma/client.js';
-import { openSessionWhere } from './business-rules.js';
+import { openSessionWhere, peakOccupancy, reservationIntervals } from './business-rules.js';
 
 export type ReportFilter = {
   from?: Date;
@@ -184,6 +184,48 @@ export const reportService = {
         totalCheckIns: checkInSessions.length,
         totalCheckOuts: checkOutSessions.length,
         peakHour: peakHour.total > 0 ? peakHour : null,
+      },
+    };
+  },
+  async capacityForecast(days = 30) {
+    const now = new Date();
+    const forecastEnd = new Date(now.getTime() + days * 86400000);
+    const areas = await prisma.parkingArea.findMany({ orderBy: { id: 'asc' } });
+
+    const items = await Promise.all(
+      areas.map(async (area) => {
+        const intervals = await reservationIntervals(prisma, area.id, now);
+        const peakReserved = peakOccupancy(intervals, now, forecastEnd);
+        const utilizationRate = area.capacity > 0 ? Number(((peakReserved / area.capacity) * 100).toFixed(2)) : 0;
+        const availablePeakSlots = Math.max(0, area.capacity - peakReserved);
+        const nearCapacity = area.status === 'ACTIVE' && utilizationRate >= 85;
+        return {
+          areaId: area.id,
+          code: area.code,
+          name: area.name,
+          location: area.location,
+          status: area.status,
+          capacity: area.capacity,
+          peakReserved,
+          availablePeakSlots,
+          utilizationRate,
+          nearCapacity,
+          reservationIntervalsCount: intervals.length,
+        };
+      }),
+    );
+
+    const activeItems = items.filter((item) => item.status === 'ACTIVE');
+    return {
+      areas: items,
+      summary: {
+        horizonDays: days,
+        from: now.toISOString(),
+        to: forecastEnd.toISOString(),
+        totalAreas: items.length,
+        nearCapacityAreas: activeItems.filter((item) => item.nearCapacity).length,
+        totalCapacity: activeItems.reduce((sum, item) => sum + item.capacity, 0),
+        totalPeakReserved: activeItems.reduce((sum, item) => sum + item.peakReserved, 0),
       },
     };
   },

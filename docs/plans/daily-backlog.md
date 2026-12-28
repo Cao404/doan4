@@ -154,7 +154,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Tổng hợp số lượt check-in và check-out theo 24 khung giờ (00h–23h theo UTC+7) theo bộ lọc `reportQuery`. Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API phân tích khung giờ cao điểm ra vào bãi xe`
 
-- [ ] **Mục 28 — API dự báo công suất đặt chỗ 30 ngày tới (`GET /api/v1/reports/capacity-forecast`)**
+- [x] **Mục 28 — API dự báo công suất đặt chỗ 30 ngày tới (`GET /api/v1/reports/capacity-forecast`)** *(Hoàn thành: 2026-12-29)*
   - **Phạm vi**: `backend/src/services/report.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/src/config/swagger.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Dựa trên các vé đang hiệu lực/chờ hiệu lực và hồ sơ đã duyệt còn hạn thanh toán, tính công suất chiếm chỗ đỉnh từng bãi xe cho 30 ngày tới để BQL chủ động điều phối. Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API dự báo công suất đặt chỗ 30 ngày tới theo bãi xe`
