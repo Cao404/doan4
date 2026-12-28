@@ -94,3 +94,9 @@ export const registrationQuery=z.object({
   type:optionalEnum(['NEW','RENEWAL']),
   areaId:optionalPositiveInt(),
 });
+export const paymentQuery=z.object({
+  status:optionalEnum(['PENDING','PAID','FAILED','REFUNDED']),
+  method:optionalEnum(['CASH','BANK_TRANSFER']),
+  from:reportDate(false),
+  to:reportDate(true),
+}).superRefine(validateDateRange);

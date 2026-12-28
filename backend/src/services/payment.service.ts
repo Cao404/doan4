@@ -1,10 +1,13 @@
 import { prisma } from '../config/database.js';
 import { AppError, forbidden, notFound } from '../utils/app-error.js';
+import { dateRange } from '../utils/date.js';
 import { code } from '../utils/security.js';
 import { ticketService } from './ticket.service.js';
 import { auditService } from './audit.service.js';
 import { notificationService } from './notification.service.js';
 import { openSessionWhere, cancelUnpaidRenewals, assertEligible, lockRegistration, transactionOptions } from './business-rules.js';
+
+export type PaymentFilter = { status?: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED'; method?: 'CASH' | 'BANK_TRANSFER'; from?: Date; to?: Date };
 
 const include = { registration: { include: { vehicle: true, resident: { include: { user: { select: { fullName: true } } } }, plan: true, previousTicket: true } }, ticket: true, confirmedBy: { select: { fullName: true } } };
 const assertAccess = (auth: any, residentId: number) => {
@@ -20,7 +23,19 @@ async function assertPayable(tx: any, reg: any) {
   await assertEligible(tx, reg);
 }
 export const paymentService = {
-  list(auth: any) { return prisma.payment.findMany({ where: auth.role === 'RESIDENT' ? { registration: { residentId: auth.residentId } } : {}, include, orderBy: { createdAt: 'desc' } }); },
+  list(auth: any, filter: PaymentFilter = {}) {
+    const period = dateRange(filter.from, filter.to);
+    return prisma.payment.findMany({
+      where: {
+        ...(auth.role === 'RESIDENT' ? { registration: { residentId: auth.residentId } } : {}),
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.method ? { method: filter.method } : {}),
+        ...(period ? { OR: [{ paidAt: period }, { paidAt: null, createdAt: period }] } : {}),
+      },
+      include,
+      orderBy: { createdAt: 'desc' },
+    });
+  },
   async get(auth: any, id: number) {
     const row = await prisma.payment.findUnique({ where: { id }, include });
     if (!row) throw notFound('Thanh toán');

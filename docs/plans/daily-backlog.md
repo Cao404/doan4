@@ -129,7 +129,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Hỗ trợ lọc tùy chọn `status`, `type` (`NEW`/`RENEWAL`), `areaId` trên `GET /api/v1/registrations`, giữ nguyên quyền chỉ xem hồ sơ của chính mình với `RESIDENT`. Thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm bộ lọc trạng thái, loại hồ sơ và bãi xe cho API đăng ký`
 
-- [ ] **Mục 23 — Hỗ trợ lọc server-side cho `GET /api/v1/payments`**
+- [x] **Mục 23 — Hỗ trợ lọc server-side cho `GET /api/v1/payments`** *(Hoàn thành: 2026-12-28)*
   - **Phạm vi**: `backend/src/validators/schemas.ts`, `backend/src/services/payment.service.ts`, `backend/src/controllers/controllers.ts`, `backend/src/routes/index.ts`, `backend/tests/integration.test.ts`.
   - **Nội dung**: Hỗ trợ lọc tùy chọn `status`, `method`, `from`, `to` trên `GET /api/v1/payments`, giữ đúng ràng buộc quyền sở hữu của `RESIDENT`. Thêm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm bộ lọc trạng thái, phương thức và kỳ thu tiền cho API thanh toán`

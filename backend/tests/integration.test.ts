@@ -196,4 +196,25 @@ describe('Business exception audit',()=>{
     expect((await request(app).get('/api/v1/registrations?status=INVALID').set(auth(manager))).status).toBe(422);
     expect((await request(app).get('/api/v1/registrations?type=UNKNOWN').set(auth(manager))).status).toBe(422);
   });
+  it('PAYMENT: lọc giao dịch theo status, method, khoảng ngày và giữ phạm vi RESIDENT',async()=>{
+    const todayVn=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const cashPaid=await request(app).get(`/api/v1/payments?status=PAID&method=CASH&from=${todayVn}&to=${todayVn}`).set(auth(manager));
+    expect(cashPaid.status).toBe(200);
+    expect(cashPaid.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(cashPaid.body.data.every((x:any)=>x.status==='PAID'&&x.method==='CASH')).toBe(true);
+    const refundedBank=await request(app).get('/api/v1/payments?status=REFUNDED&method=BANK_TRANSFER').set(auth(manager));
+    expect(refundedBank.status).toBe(200);
+    expect(refundedBank.body.data.some((x:any)=>x.id===paymentA)).toBe(true);
+    expect(refundedBank.body.data.every((x:any)=>x.status==='REFUNDED'&&x.method==='BANK_TRANSFER')).toBe(true);
+    const emptyPast=await request(app).get('/api/v1/payments?from=2020-01-01&to=2020-01-02').set(auth(manager));
+    expect(emptyPast.status).toBe(200);
+    expect(emptyPast.body.data).toHaveLength(0);
+    const resident5=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(resident5.status).toBe(200);
+    const isolated=await request(app).get('/api/v1/payments?status=REFUNDED').set(auth(resident5.body.data.accessToken));
+    expect(isolated.status).toBe(200);
+    expect(isolated.body.data.some((x:any)=>x.id===paymentA)).toBe(false);
+    expect((await request(app).get('/api/v1/payments?method=CARD').set(auth(manager))).status).toBe(422);
+    expect((await request(app).get('/api/v1/payments?from=2026-12-28&to=2026-12-27').set(auth(manager))).status).toBe(422);
+  });
 });
