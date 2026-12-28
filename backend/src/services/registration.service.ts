@@ -7,13 +7,25 @@ import { auditService } from './audit.service.js';
 import { assertCapacity, assertEligible, assertNoTicketOverlap, lockArea, lockRegistration, lockVehicle, registrationPeriod, transactionOptions } from './business-rules.js';
 
 const include = { resident: { include: { user: { select: { fullName: true, email: true } } } }, vehicle: true, plan: true, area: true, payments: true, ticket: true };
+export type RegistrationFilter = { status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'; type?: 'NEW' | 'RENEWAL'; areaId?: number };
 const assertAccess = (auth: any, residentId: number) => {
   if (auth.role === 'RESIDENT' && auth.residentId === residentId) return;
   if (['MANAGER', 'ADMIN'].includes(auth.role)) return;
   throw forbidden();
 };
 export const registrationService = {
-  list(auth: any) { return prisma.parkingRegistration.findMany({ where: auth.role === 'RESIDENT' ? { residentId: auth.residentId } : {}, include, orderBy: { createdAt: 'desc' } }); },
+  list(auth: any, filter: RegistrationFilter = {}) {
+    return prisma.parkingRegistration.findMany({
+      where: {
+        ...(auth.role === 'RESIDENT' ? { residentId: auth.residentId } : {}),
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.type ? { type: filter.type } : {}),
+        ...(filter.areaId ? { areaId: filter.areaId } : {}),
+      },
+      include,
+      orderBy: { createdAt: 'desc' },
+    });
+  },
   async get(auth: any, id: number) {
     const row = await prisma.parkingRegistration.findUnique({ where: { id }, include });
     if (!row) throw notFound('Đăng ký');

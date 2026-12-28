@@ -175,4 +175,25 @@ describe('Business exception audit',()=>{
     expect((await request(app).get('/api/v1/parking/sessions?status=INVALID').set(auth(manager))).status).toBe(422);
     expect((await request(app).get('/api/v1/parking/sessions?from=2026-12-28&to=2026-12-27').set(auth(manager))).status).toBe(422);
   });
+  it('REGISTRATION: lọc hồ sơ theo status, type, areaId và giữ phạm vi RESIDENT',async()=>{
+    const renewals=await request(app).get('/api/v1/registrations?type=RENEWAL').set(auth(manager));
+    expect(renewals.status).toBe(200);
+    expect(renewals.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(renewals.body.data.every((x:any)=>x.type==='RENEWAL')).toBe(true);
+    const rejected=await request(app).get('/api/v1/registrations?status=REJECTED').set(auth(manager));
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(rejected.body.data.every((x:any)=>x.status==='REJECTED')).toBe(true);
+    const cancelledInArea=await request(app).get(`/api/v1/registrations?areaId=${area}&status=CANCELLED`).set(auth(manager));
+    expect(cancelledInArea.status).toBe(200);
+    expect(cancelledInArea.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(cancelledInArea.body.data.every((x:any)=>x.areaId===area&&x.status==='CANCELLED')).toBe(true);
+    const resident5=await request(app).post('/api/v1/auth/login').send({email:'resident5@parking.local',password:'Parking@123'});
+    expect(resident5.status).toBe(200);
+    const isolated=await request(app).get(`/api/v1/registrations?areaId=${area}&status=CANCELLED`).set(auth(resident5.body.data.accessToken));
+    expect(isolated.status).toBe(200);
+    expect(isolated.body.data).toHaveLength(0);
+    expect((await request(app).get('/api/v1/registrations?status=INVALID').set(auth(manager))).status).toBe(422);
+    expect((await request(app).get('/api/v1/registrations?type=UNKNOWN').set(auth(manager))).status).toBe(422);
+  });
 });

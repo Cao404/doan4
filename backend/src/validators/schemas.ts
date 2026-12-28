@@ -89,3 +89,8 @@ export const parkingSessionQuery=z.object({
   from:reportDate(false),
   to:reportDate(true),
 }).superRefine(validateDateRange);
+export const registrationQuery=z.object({
+  status:optionalEnum(['PENDING','APPROVED','REJECTED','CANCELLED']),
+  type:optionalEnum(['NEW','RENEWAL']),
+  areaId:optionalPositiveInt(),
+});
