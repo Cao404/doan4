@@ -279,4 +279,21 @@ describe('Business exception audit',()=>{
     expect(emptyPast.body.data.summary).toEqual({totalRevenue:0,totalCount:0});
     expect((await request(app).get('/api/v1/reports/revenue-trend?from=2026-12-29&to=2026-12-28').set(auth(manager))).status).toBe(422);
   });
+  it('REPORT: phân tích khung giờ cao điểm vào/ra bãi 24 giờ theo UTC+7',async()=>{
+    expect((await request(app).get('/api/v1/reports/peak-hours').set(auth(guard))).status).toBe(403);
+    const todayVn=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const peak=await request(app).get(`/api/v1/reports/peak-hours?from=${todayVn}&to=${todayVn}`).set(auth(manager));
+    expect(peak.status).toBe(200);
+    expect(peak.body.data.hours).toHaveLength(24);
+    expect(peak.body.data.hours[0].hour).toBe(0);
+    expect(peak.body.data.hours[23].hour).toBe(23);
+    expect(peak.body.data.summary.totalCheckIns).toBeGreaterThanOrEqual(1);
+    expect(peak.body.data.summary.totalCheckOuts).toBeGreaterThanOrEqual(1);
+    expect(peak.body.data.summary.peakHour).toBeTruthy();
+    const pastEmpty=await request(app).get('/api/v1/reports/peak-hours?from=2020-01-01&to=2020-01-02').set(auth(manager));
+    expect(pastEmpty.status).toBe(200);
+    expect(pastEmpty.body.data.hours).toHaveLength(24);
+    expect(pastEmpty.body.data.summary).toEqual({totalCheckIns:0,totalCheckOuts:0,peakHour:null});
+    expect((await request(app).get('/api/v1/reports/peak-hours?from=2026-12-29&to=2026-12-28').set(auth(manager))).status).toBe(422);
+  });
 });

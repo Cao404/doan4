@@ -10,6 +10,7 @@ export type ReportFilter = {
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const toVnDateKey = (date: Date) => new Date(date.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+const toVnHour = (date: Date) => new Date(date.getTime() + VN_OFFSET_MS).getUTCHours();
 
 const dateRange = (from?: Date, to?: Date) =>
   from || to
@@ -136,6 +137,54 @@ export const reportService = {
     return {
       items,
       summary: { totalRevenue, totalCount },
+    };
+  },
+  async peakHours(filter: ReportFilter = {}) {
+    const range = dateRange(filter.from, filter.to);
+    const vehicleWhere = filter.vehicleType ? { vehicle: { type: filter.vehicleType } } : {};
+    const [checkInSessions, checkOutSessions] = await Promise.all([
+      prisma.parkingSession.findMany({
+        where: { ...(range ? { checkInAt: range } : {}), ...vehicleWhere },
+        select: { checkInAt: true },
+      }),
+      prisma.parkingSession.findMany({
+        where: { checkOutAt: range ?? { not: null }, ...vehicleWhere },
+        select: { checkOutAt: true },
+      }),
+    ]);
+
+    const hours = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      label: `${String(hour).padStart(2, '0')}:00`,
+      checkIns: 0,
+      checkOuts: 0,
+      total: 0,
+    }));
+
+    for (const row of checkInSessions) {
+      const hour = toVnHour(row.checkInAt);
+      hours[hour]!.checkIns += 1;
+      hours[hour]!.total += 1;
+    }
+    for (const row of checkOutSessions) {
+      if (!row.checkOutAt) continue;
+      const hour = toVnHour(row.checkOutAt);
+      hours[hour]!.checkOuts += 1;
+      hours[hour]!.total += 1;
+    }
+
+    let peakHour = hours[0]!;
+    for (const bucket of hours) {
+      if (bucket.total > peakHour.total) peakHour = bucket;
+    }
+
+    return {
+      hours,
+      summary: {
+        totalCheckIns: checkInSessions.length,
+        totalCheckOuts: checkOutSessions.length,
+        peakHour: peakHour.total > 0 ? peakHour : null,
+      },
     };
   },
 };
