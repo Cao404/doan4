@@ -183,7 +183,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm thử sinh mã định danh (`code`), chuẩn hóa biển số xe (`normalizePlate` nếu có), băm token SHA-256 ổn định và độ dài/tính duy nhất của `randomToken`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test cho tiện ích bảo mật và chuẩn hóa dữ liệu`
 
-- [ ] **Mục 33 — Unit test cho lớp lỗi & phản hồi chuẩn (`app-error.ts`, `response.ts`)**
+- [x] **Mục 33 — Unit test cho lớp lỗi & phản hồi chuẩn (`app-error.ts`, `response.ts`)** *(Hoàn thành: 2026-12-30)*
   - **Phạm vi**: `backend/tests/unit/response-error.test.ts`.
   - **Nội dung**: Kiểm thử cấu trúc `AppError`, helper `notFound`, `forbidden`, `conflict` (nếu có) và hàm `ok` định dạng `{ success, message, data }`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test cho AppError và helper phản hồi HTTP`
