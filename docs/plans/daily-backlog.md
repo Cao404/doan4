@@ -178,7 +178,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm thử toàn diện `addMonths`, ngày 31/01 + 1 tháng (năm thường và năm nhuận), biên múi giờ UTC+7, và các hàm so sánh khoảng ngày nghiệp vụ.
   - **Commit gợi ý**: `test(backend): bổ sung unit test cho tiện ích xử lý ngày tháng UTC+7`
 
-- [ ] **Mục 32 — Unit test cho tiện ích bảo mật (`backend/src/utils/security.ts`)**
+- [x] **Mục 32 — Unit test cho tiện ích bảo mật (`backend/src/utils/security.ts`)** *(Hoàn thành: 2026-12-30)*
   - **Phạm vi**: `backend/tests/unit/security.test.ts`.
   - **Nội dung**: Kiểm thử sinh mã định danh (`code`), chuẩn hóa biển số xe (`normalizePlate` nếu có), băm token SHA-256 ổn định và độ dài/tính duy nhất của `randomToken`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test cho tiện ích bảo mật và chuẩn hóa dữ liệu`
