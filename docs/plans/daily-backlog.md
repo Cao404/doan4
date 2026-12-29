@@ -188,7 +188,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm thử cấu trúc `AppError`, helper `notFound`, `forbidden`, `conflict` (nếu có) và hàm `ok` định dạng `{ success, message, data }`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test cho AppError và helper phản hồi HTTP`
 
-- [ ] **Mục 34 — Unit test Zod schema nhóm tài khoản, cư dân, căn hộ, phương tiện**
+- [x] **Mục 34 — Unit test Zod schema nhóm tài khoản, cư dân, căn hộ, phương tiện** *(Hoàn thành: 2026-12-30)*
   - **Phạm vi**: `backend/tests/unit/schemas-core.test.ts`.
   - **Nội dung**: Kiểm thử các ca hợp lệ, cắt khoảng trắng, chuyển chuỗi rỗng thành `undefined`/`null`, chặn email/SĐT sai định dạng và mật khẩu quá ngắn trong `validators/schemas.ts`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test Zod schema cho tài khoản, cư dân, căn hộ và xe`
