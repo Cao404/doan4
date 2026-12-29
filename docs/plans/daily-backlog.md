@@ -164,7 +164,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Trả về `{ unreadCount }` nhanh bằng `prisma.notification.count` để Header Web Admin và App di động cập nhật badge mà không phải tải hàng trăm bản ghi. Kèm test tích hợp.
   - **Commit gợi ý**: `feat(backend): thêm API đếm nhanh số thông báo chưa đọc`
 
-- [ ] **Mục 30 — Hoàn thiện đặc tả OpenAPI 3.0 & kiểm thử hợp đồng Swagger/Health**
+- [x] **Mục 30 — Hoàn thiện đặc tả OpenAPI 3.0 & kiểm thử hợp đồng Swagger/Health** *(Hoàn thành: 2026-12-30)*
   - **Phạm vi**: `backend/src/config/swagger.ts`, `backend/tests/openapi-contract.test.ts`.
   - **Nội dung**: Bổ sung mô tả tiếng Việt, tham số query và schema chi tiết cho mọi endpoint trong `swagger.ts`; viết `openapi-contract.test.ts` đối chiếu 100% tuyến trong `routes/index.ts` đều có trong `swaggerDocument` và kiểm thử `/health/live`, `/health`, `/api-docs`.
   - **Commit gợi ý**: `test(backend): hoàn thiện OpenAPI 3.0 và thêm kiểm thử hợp đồng Swagger`
