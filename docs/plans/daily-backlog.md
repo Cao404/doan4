@@ -173,7 +173,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
 
 ## Đợt 4 (Mục 31–40): Bộ kiểm thử đơn vị (Unit Tests) & phủ kín biên nghiệp vụ Backend
 
-- [ ] **Mục 31 — Unit test cho tiện ích thời gian UTC+7 (`backend/src/utils/date.ts`)**
+- [x] **Mục 31 — Unit test cho tiện ích thời gian UTC+7 (`backend/src/utils/date.ts`)** *(Hoàn thành: 2026-12-30)*
   - **Phạm vi**: `backend/tests/unit/date.test.ts`.
   - **Nội dung**: Kiểm thử toàn diện `addMonths`, ngày 31/01 + 1 tháng (năm thường và năm nhuận), biên múi giờ UTC+7, và các hàm so sánh khoảng ngày nghiệp vụ.
   - **Commit gợi ý**: `test(backend): bổ sung unit test cho tiện ích xử lý ngày tháng UTC+7`
