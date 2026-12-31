@@ -409,4 +409,49 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
     expect(activeRefresh).toBe(0);
     expect((await api('post', '/auth/refresh', '', { refreshToken: logged.body.data.refreshToken })).status).toBe(401);
   });
+  it('Chuỗi gia hạn nối tiếp được bảo toàn độc lập khi hủy hoặc hoàn tiền vé gốc', async () => {
+    // Nhánh 1: Vé gốc gia hạn thành vé kế tiếp đã thanh toán -> hủy vé gốc không làm mất vé gia hạn
+    const f1 = await fixture(1), paid1 = await issue(f1);
+    const renew1 = await api('post', `/tickets/${paid1.ticket.id}/renew`, resident, {});
+    expect(renew1.status).toBe(201);
+    expect((await api('patch', `/registrations/${renew1.body.data.id}/approve`, manager)).status).toBe(200);
+    const next1 = await api('post', '/payments', manager, { registrationId: renew1.body.data.id, method: 'CASH', idempotencyKey: unique() });
+    expect(next1.status, JSON.stringify(next1.body)).toBe(201);
+    expect(next1.body.data.ticket.status).toBe('PENDING');
+    expect(next1.body.data.ticket.startDate).toBe(paid1.ticket.endDate);
+
+    expect((await api('patch', `/tickets/${paid1.ticket.id}/cancel`, manager)).status).toBe(200);
+    const cancelledOriginal = await prisma.parkingTicket.findUniqueOrThrow({ where: { id: paid1.ticket.id } });
+    const preservedNext1 = await prisma.parkingTicket.findUniqueOrThrow({ where: { id: next1.body.data.ticket.id } });
+    expect(cancelledOriginal.status).toBe('CANCELLED');
+    expect(cancelledOriginal.activeVehicleKey).toBeNull();
+    expect(preservedNext1.status).toBe('PENDING');
+    expect(preservedNext1.startDate.toISOString()).toBe(paid1.ticket.endDate);
+
+    // Khi đến kỳ hiệu lực, vé gia hạn đã thanh toán tự kích hoạt và qua cổng bình thường
+    await prisma.parkingTicket.update({
+      where: { id: preservedNext1.id },
+      data: { startDate: new Date(Date.now() - 1000) },
+    });
+    const qr1 = await api('get', `/tickets/${preservedNext1.id}/qr`, resident);
+    expect(qr1.status, JSON.stringify(qr1.body)).toBe(200);
+    const activeNext1 = await prisma.parkingTicket.findUniqueOrThrow({ where: { id: preservedNext1.id } });
+    expect(activeNext1.status).toBe('ACTIVE');
+    const checkIn1 = await api('post', '/parking/check-in', guard, { qrToken: qr1.body.data.token, gate: 'A1' });
+    expect(checkIn1.status, JSON.stringify(checkIn1.body)).toBe(201);
+    expect((await api('post', '/parking/check-out', guard, { qrToken: qr1.body.data.token, gate: 'A2' })).status).toBe(200);
+
+    // Nhánh 2: Hoàn tiền vé gốc cũng giữ nguyên vé gia hạn đã thanh toán nối tiếp
+    const f2 = await fixture(1), paid2 = await issue(f2);
+    const renew2 = await api('post', `/tickets/${paid2.ticket.id}/renew`, resident, {});
+    expect(renew2.status).toBe(201);
+    expect((await api('patch', `/registrations/${renew2.body.data.id}/approve`, manager)).status).toBe(200);
+    const next2 = await api('post', '/payments', manager, { registrationId: renew2.body.data.id, method: 'CASH', idempotencyKey: unique() });
+    expect(next2.status).toBe(201);
+    expect((await api('patch', `/payments/${paid2.payment.id}/status`, manager, { status: 'REFUNDED' })).status).toBe(200);
+    const revokedOriginal = await prisma.parkingTicket.findUniqueOrThrow({ where: { id: paid2.ticket.id } });
+    const preservedNext2 = await prisma.parkingTicket.findUniqueOrThrow({ where: { id: next2.body.data.ticket.id } });
+    expect(revokedOriginal.status).toBe('REVOKED');
+    expect(preservedNext2.status).toBe('PENDING');
+  });
 });

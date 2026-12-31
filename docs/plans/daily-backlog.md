@@ -208,7 +208,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm thử các hàm tính toán thuần (đỉnh sức chứa theo nhiều khoảng giao nhau `[start, end)`, quy tắc khoảng liền kề không tính chồng lấn, các điều kiện truy vấn phiên mở).
   - **Commit gợi ý**: `test(backend): bổ sung unit test quy tắc tính đỉnh công suất và khoảng hiệu lực vé`
 
-- [ ] **Mục 38 — Test tích hợp chuỗi gia hạn nối tiếp & thu hồi độc lập vé gốc**
+- [x] **Mục 38 — Test tích hợp chuỗi gia hạn nối tiếp & thu hồi độc lập vé gốc** *(Hoàn thành: 2026-12-31)*
   - **Phạm vi**: `backend/tests/real-world.test.ts`.
   - **Nội dung**: Kiểm chứng kịch bản vé gốc gia hạn thành vé kế tiếp đã thanh toán, sau đó hủy vé gốc vẫn bảo toàn quyền sử dụng của vé gia hạn đã trả tiền (đúng quy tắc vận hành).
   - **Commit gợi ý**: `test(backend): bổ sung test tích hợp bảo toàn vé gia hạn khi hủy vé gốc`
