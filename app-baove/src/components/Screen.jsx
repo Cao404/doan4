@@ -24,7 +24,12 @@ export default function Screen({
       <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={styles.header}>
         {navigation?.canGoBack() ? (
-          <Pressable onPress={() => navigation.goBack()} style={[styles.back, dark && styles.darkBack]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={() => navigation.goBack()}
+            style={[styles.back, dark && styles.darkBack]}
+          >
             <Ionicons name="arrow-back" size={20} color={dark ? '#fff' : COLORS.ink} />
           </Pressable>
         ) : null}

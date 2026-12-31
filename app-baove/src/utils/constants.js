@@ -1,4 +1,5 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
+import { resolveApiUrl } from './apiUrl';
 
 export const COLORS = {
   background: '#eef2f7',
@@ -25,13 +26,12 @@ export const COLORS = {
   camera: '#070d18',
 };
 
-export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL ||
-  Platform.select({
-    android: 'http://10.0.2.2:4000/api/v1',
-    ios: 'http://localhost:4000/api/v1',
-    default: 'http://localhost:4000/api/v1',
-  });
+export const API_URL = resolveApiUrl({
+  envUrl: process.env.EXPO_PUBLIC_API_URL,
+  platformOS: Platform.OS,
+  scriptURL: NativeModules?.SourceCode?.scriptURL,
+  webHostname: globalThis.location?.hostname,
+});
 
 export const ACCESS_TOKEN_KEY = 'parkhub_mobile_access';
 export const REFRESH_TOKEN_KEY = 'parkhub_mobile_refresh';
