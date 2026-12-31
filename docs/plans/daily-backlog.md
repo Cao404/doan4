@@ -193,7 +193,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm thử các ca hợp lệ, cắt khoảng trắng, chuyển chuỗi rỗng thành `undefined`/`null`, chặn email/SĐT sai định dạng và mật khẩu quá ngắn trong `validators/schemas.ts`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test Zod schema cho tài khoản, cư dân, căn hộ và xe`
 
-- [ ] **Mục 35 — Unit test Zod schema nhóm gói cước, bảng giá, đăng ký, thanh toán**
+- [x] **Mục 35 — Unit test Zod schema nhóm gói cước, bảng giá, đăng ký, thanh toán** *(Hoàn thành: 2026-12-31)*
   - **Phạm vi**: `backend/tests/unit/schemas-billing.test.ts`.
   - **Nội dung**: Kiểm thử `businessDate` chặn ngày lịch không tồn tại (VD `2026-02-30`), giá âm bị từ chối, `idempotencyKey` tối thiểu 8 ký tự và enum phương thức/trạng thái thanh toán.
   - **Commit gợi ý**: `test(backend): bổ sung unit test Zod schema cho gói cước, bảng giá và thanh toán`
