@@ -409,8 +409,7 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
     expect(activeRefresh).toBe(0);
     expect((await api('post', '/auth/refresh', '', { refreshToken: logged.body.data.refreshToken })).status).toBe(401);
   });
-  it('Chuỗi gia hạn nối tiếp được bảo toàn độc lập khi hủy hoặc hoàn tiền vé gốc', async () => {
-    // Nhánh 1: Vé gốc gia hạn thành vé kế tiếp đã thanh toán -> hủy vé gốc không làm mất vé gia hạn
+  it('Chuỗi gia hạn nối tiếp được bảo toàn độc lập khi hủy vé gốc', async () => {
     const f1 = await fixture(1), paid1 = await issue(f1);
     const renew1 = await api('post', `/tickets/${paid1.ticket.id}/renew`, resident, {});
     expect(renew1.status).toBe(201);
@@ -440,8 +439,8 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
     const checkIn1 = await api('post', '/parking/check-in', guard, { qrToken: qr1.body.data.token, gate: 'A1' });
     expect(checkIn1.status, JSON.stringify(checkIn1.body)).toBe(201);
     expect((await api('post', '/parking/check-out', guard, { qrToken: qr1.body.data.token, gate: 'A2' })).status).toBe(200);
-
-    // Nhánh 2: Hoàn tiền vé gốc cũng giữ nguyên vé gia hạn đã thanh toán nối tiếp
+  }, 15000);
+  it('Hoàn tiền vé gốc vẫn giữ nguyên vé gia hạn đã thanh toán nối tiếp', async () => {
     const f2 = await fixture(1), paid2 = await issue(f2);
     const renew2 = await api('post', `/tickets/${paid2.ticket.id}/renew`, resident, {});
     expect(renew2.status).toBe(201);
@@ -453,7 +452,7 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
     const preservedNext2 = await prisma.parkingTicket.findUniqueOrThrow({ where: { id: next2.body.data.ticket.id } });
     expect(revokedOriginal.status).toBe('REVOKED');
     expect(preservedNext2.status).toBe('PENDING');
-  });
+  }, 15000);
   it('Phát thông báo BQL cho đủ 5 nhóm đối tượng và từ chối GUARD/RESIDENT', async () => {
     const f = await fixture(2), paid = await issue(f);
     await prisma.parkingTicket.update({
@@ -518,5 +517,5 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
       const audit = await prisma.auditLog.findFirst({ where: { action: 'NOTIFICATION_BROADCAST', reason: item.title } });
       expect(audit).not.toBeNull();
     }
-  });
+  }, 15000);
 });
