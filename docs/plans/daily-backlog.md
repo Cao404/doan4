@@ -213,7 +213,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm chứng kịch bản vé gốc gia hạn thành vé kế tiếp đã thanh toán, sau đó hủy vé gốc vẫn bảo toàn quyền sử dụng của vé gia hạn đã trả tiền (đúng quy tắc vận hành).
   - **Commit gợi ý**: `test(backend): bổ sung test tích hợp bảo toàn vé gia hạn khi hủy vé gốc`
 
-- [ ] **Mục 39 — Test tích hợp phát thông báo BQL cho cả 5 nhóm đối tượng**
+- [x] **Mục 39 — Test tích hợp phát thông báo BQL cho cả 5 nhóm đối tượng** *(Hoàn thành: 2026-12-31)*
   - **Phạm vi**: `backend/tests/real-world.test.ts`.
   - **Nội dung**: Kiểm chứng `POST /api/v1/notifications/broadcast` cho đủ `ALL_RESIDENTS`, `AREA_RESIDENTS`, `EXPIRING_RESIDENTS`, `ALL_GUARDS`, `RESIDENT` cùng kiểm tra quyền từ chối `GUARD`/`RESIDENT`.
   - **Commit gợi ý**: `test(backend): bổ sung test tích hợp phát thông báo BQL cho 5 nhóm đối tượng`

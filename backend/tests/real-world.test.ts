@@ -454,4 +454,69 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
     expect(revokedOriginal.status).toBe('REVOKED');
     expect(preservedNext2.status).toBe('PENDING');
   });
+  it('Phát thông báo BQL cho đủ 5 nhóm đối tượng và từ chối GUARD/RESIDENT', async () => {
+    const f = await fixture(2), paid = await issue(f);
+    await prisma.parkingTicket.update({
+      where: { id: paid.ticket.id },
+      data: { endDate: new Date(Date.now() + 3 * 86400000) },
+    });
+
+    // Từ chối RESIDENT và GUARD
+    expect((await api('post', '/notifications/broadcast', resident, { audience: 'ALL_RESIDENTS', title: 'Không có quyền', message: 'Cư dân không được gửi thông báo' })).status).toBe(403);
+    expect((await api('post', '/notifications/broadcast', guard, { audience: 'ALL_GUARDS', title: 'Bảo vệ thử phát', message: 'Bảo vệ không có quyền gửi broadcast' })).status).toBe(403);
+
+    // Chặn thiếu areaId hoặc residentId theo audience
+    expect((await api('post', '/notifications/broadcast', manager, { audience: 'AREA_RESIDENTS', title: 'Thiếu bãi xe', message: 'Cần truyền mã bãi xe' })).status).toBe(422);
+    expect((await api('post', '/notifications/broadcast', manager, { audience: 'RESIDENT', title: 'Thiếu cư dân', message: 'Cần truyền mã cư dân' })).status).toBe(422);
+
+    const tag = unique();
+    const cases: Array<{ token: string; body: Record<string, unknown>; title: string; checkGuard?: boolean }> = [
+      {
+        token: manager,
+        title: `Thông báo toàn cư dân ${tag}`,
+        body: { audience: 'ALL_RESIDENTS', title: `Thông báo toàn cư dân ${tag}`, message: 'Nội dung gửi toàn bộ cư dân đang hoạt động.' },
+      },
+      {
+        token: manager,
+        title: `Thông báo theo bãi ${tag}`,
+        body: { audience: 'AREA_RESIDENTS', areaId: f.area.id, title: `Thông báo theo bãi ${tag}`, message: 'Nội dung gửi riêng cư dân có vé tại bãi.' },
+      },
+      {
+        token: manager,
+        title: `Thông báo sắp hết hạn ${tag}`,
+        body: { audience: 'EXPIRING_RESIDENTS', type: 'TICKET_EXPIRING', title: `Thông báo sắp hết hạn ${tag}`, message: 'Vé tháng của bạn sắp hết hạn trong 7 ngày tới.' },
+      },
+      {
+        token: admin,
+        title: `Thông báo tổ bảo vệ ${tag}`,
+        body: { audience: 'ALL_GUARDS', title: `Thông báo tổ bảo vệ ${tag}`, message: 'Tổ bảo vệ kiểm tra kỹ thẻ xe vào giờ cao điểm.' },
+        checkGuard: true,
+      },
+      {
+        token: admin,
+        title: `Thông báo đích danh ${tag}`,
+        body: { audience: 'RESIDENT', residentId, title: `Thông báo đích danh ${tag}`, message: 'Mời cư dân liên hệ văn phòng BQL nhận hóa đơn.' },
+      },
+    ];
+
+    for (const item of cases) {
+      const res = await api('post', '/notifications/broadcast', item.token, item.body);
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(res.body.data.audience).toBe(item.body.audience);
+      expect(res.body.data.sentCount).toBeGreaterThanOrEqual(1);
+    }
+
+    const residentTitles = (await api('get', '/notifications', resident)).body.data.map((n: any) => n.title);
+    const guardTitles = (await api('get', '/notifications', guard)).body.data.map((n: any) => n.title);
+    for (const item of cases) {
+      if (item.checkGuard) {
+        expect(guardTitles).toContain(item.title);
+        expect(residentTitles).not.toContain(item.title);
+      } else {
+        expect(residentTitles).toContain(item.title);
+      }
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'NOTIFICATION_BROADCAST', reason: item.title } });
+      expect(audit).not.toBeNull();
+    }
+  });
 });
