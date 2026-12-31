@@ -198,7 +198,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm thử `businessDate` chặn ngày lịch không tồn tại (VD `2026-02-30`), giá âm bị từ chối, `idempotencyKey` tối thiểu 8 ký tự và enum phương thức/trạng thái thanh toán.
   - **Commit gợi ý**: `test(backend): bổ sung unit test Zod schema cho gói cước, bảng giá và thanh toán`
 
-- [ ] **Mục 36 — Unit test Zod schema nhóm QR, lượt ra vào, vi phạm, thông báo & báo cáo**
+- [x] **Mục 36 — Unit test Zod schema nhóm QR, lượt ra vào, vi phạm, thông báo & báo cáo** *(Hoàn thành: 2026-12-31)*
   - **Phạm vi**: `backend/tests/unit/schemas-ops.test.ts`.
   - **Nội dung**: Kiểm thử `notificationBroadcast` ràng buộc `areaId`/`residentId` theo `audience`, `reportQuery` chặn `from > to`, `manualCheckoutBody` và `sessionCorrectionBody`.
   - **Commit gợi ý**: `test(backend): bổ sung unit test Zod schema cho vận hành cổng, thông báo và báo cáo`
