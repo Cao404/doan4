@@ -518,4 +518,89 @@ describe('Các quy tắc gửi xe tháng trong thực tế', () => {
       expect(audit).not.toBeNull();
     }
   }, 15000);
+
+  it('Tra cứu biển số cổng trả đúng trạng thái vé và phiên đang đỗ mà không lộ qrToken', async () => {
+    const area = await prisma.parkingArea.create({ data: { code: unique(), name: 'Bãi tra cứu cổng', location: 'B1', capacity: 2 } });
+    const plate = `59B1-${String(Date.now()).slice(-5)}`;
+    const createdVehicle = await api('post', '/vehicles', resident, { licensePlate: plate, type: 'MOTORBIKE' });
+    expect(createdVehicle.status, JSON.stringify(createdVehicle.body)).toBe(201);
+    const createdReg = await api('post', '/registrations', resident, {
+      vehicleId: createdVehicle.body.data.id,
+      planId,
+      areaId: area.id,
+    });
+    expect(createdReg.status, JSON.stringify(createdReg.body)).toBe(201);
+    const paid = await issue({ area, vehicle: createdVehicle.body.data, registration: createdReg.body.data });
+
+    const beforeCheckIn = await api('get', `/parking/vehicles/lookup?licensePlate=${encodeURIComponent(plate)}`, guard);
+    expect(beforeCheckIn.status, JSON.stringify(beforeCheckIn.body)).toBe(200);
+    expect(beforeCheckIn.body.data.activeTicket).toMatchObject({
+      id: paid.ticket.id,
+      ticketCode: paid.ticket.ticketCode,
+      status: 'ACTIVE',
+      areaId: area.id,
+    });
+    expect(beforeCheckIn.body.data.activeTicket.qrToken).toBeUndefined();
+    expect(beforeCheckIn.body.data.qrToken).toBeUndefined();
+    expect(beforeCheckIn.body.data.openSession).toBeNull();
+
+    const checkIn = await api('post', '/parking/check-in', guard, { qrToken: paid.ticket.qrToken, gate: 'B1' });
+    expect(checkIn.status, JSON.stringify(checkIn.body)).toBe(201);
+
+    const whileParking = await api('get', `/parking/vehicles/lookup?licensePlate=${encodeURIComponent(plate.toLowerCase().replace('-', ' '))}`, guard);
+    expect(whileParking.status).toBe(200);
+    expect(whileParking.body.data.openSession).toMatchObject({
+      id: checkIn.body.data.id,
+      status: 'PARKING',
+      checkInGate: 'B1',
+      areaId: area.id,
+    });
+    expect(whileParking.body.data.activeTicket.qrToken).toBeUndefined();
+
+    expect((await api('post', '/parking/check-out', guard, { qrToken: paid.ticket.qrToken, gate: 'B2' })).status).toBe(200);
+    const afterCheckOut = await api('get', `/parking/vehicles/lookup?licensePlate=${encodeURIComponent(plate)}`, guard);
+    expect(afterCheckOut.status).toBe(200);
+    expect(afterCheckOut.body.data.openSession).toBeNull();
+  }, 15000);
+
+  it('Chặn khóa hoặc hạ quyền tài khoản ADMIN hoạt động cuối cùng (kể cả khi gửi đồng thời)', async () => {
+    const mainAdmin = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@parking.local' } });
+    const demoteOnly = await api('patch', `/users/${mainAdmin.id}`, admin, { role: 'MANAGER' });
+    expect(demoteOnly.status).toBe(409);
+    expect(demoteOnly.body.errorCode).toBe('LAST_ACTIVE_ADMIN');
+
+    const lockOnly = await api('patch', `/users/${mainAdmin.id}`, admin, { status: 'LOCKED' });
+    expect(lockOnly.status).toBe(409);
+    expect(lockOnly.body.errorCode).toBe('LAST_ACTIVE_ADMIN');
+
+    const deactivateOnly = await api('patch', `/users/${mainAdmin.id}`, admin, { status: 'INACTIVE' });
+    expect(deactivateOnly.status).toBe(409);
+    expect(deactivateOnly.body.errorCode).toBe('LAST_ACTIVE_ADMIN');
+
+    const secondEmail = `admin2.${unique().toLowerCase()}@parking.local`;
+    const createdSecond = await api('post', '/users', admin, {
+      email: secondEmail,
+      password: 'Parking@123',
+      fullName: 'Quản trị dự phòng',
+      role: 'ADMIN',
+    });
+    expect(createdSecond.status, JSON.stringify(createdSecond.body)).toBe(201);
+    const secondId = createdSecond.body.data.id;
+
+    try {
+      const loginSecond = await api('post', '/auth/login', '', { email: secondEmail, password: 'Parking@123' });
+      expect(loginSecond.status).toBe(200);
+      const secondToken = loginSecond.body.data.accessToken;
+
+      const race = await Promise.all([
+        api('patch', `/users/${mainAdmin.id}`, secondToken, { role: 'MANAGER' }),
+        api('patch', `/users/${secondId}`, admin, { status: 'INACTIVE' }),
+      ]);
+      expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(race.find((r) => r.status === 409)?.body.errorCode).toBe('LAST_ACTIVE_ADMIN');
+    } finally {
+      await prisma.user.update({ where: { id: mainAdmin.id }, data: { role: 'ADMIN', status: 'ACTIVE' } });
+      await prisma.user.update({ where: { id: secondId }, data: { role: 'MANAGER', status: 'INACTIVE' } });
+    }
+  }, 15000);
 });

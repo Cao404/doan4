@@ -218,7 +218,7 @@ Danh sách **80 hạng mục kỹ thuật thật** nhằm nâng cấp toàn di�
   - **Nội dung**: Kiểm chứng `POST /api/v1/notifications/broadcast` cho đủ `ALL_RESIDENTS`, `AREA_RESIDENTS`, `EXPIRING_RESIDENTS`, `ALL_GUARDS`, `RESIDENT` cùng kiểm tra quyền từ chối `GUARD`/`RESIDENT`.
   - **Commit gợi ý**: `test(backend): bổ sung test tích hợp phát thông báo BQL cho 5 nhóm đối tượng`
 
-- [ ] **Mục 40 — Test tích hợp tra cứu biển số bảo vệ & bảo vệ tài khoản ADMIN cuối cùng**
+- [x] **Mục 40 — Test tích hợp tra cứu biển số bảo vệ & bảo vệ tài khoản ADMIN cuối cùng** *(Hoàn thành: 2027-01-02)*
   - **Phạm vi**: `backend/tests/real-world.test.ts`.
   - **Nội dung**: Kiểm chứng `GET /api/v1/parking/vehicles/lookup` trả đúng trạng thái vé/phiên đang đỗ mà không lộ `qrToken`; kiểm chứng chặn khóa/hạ quyền tài khoản `ADMIN` hoạt động duy nhất.
   - **Commit gợi ý**: `test(backend): bổ sung test tra cứu biển số cổng và quy tắc bảo toàn ADMIN cuối`

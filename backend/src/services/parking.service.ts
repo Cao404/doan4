@@ -58,9 +58,47 @@ async function replay(tx: any, direction: 'IN' | 'OUT', input: ParkingInput, act
 }
 export const parkingService = {
   async lookupVehicle(licensePlate: string) {
-    const vehicle = await prisma.vehicle.findUnique({ where: { normalizedPlate: normalizePlate(licensePlate) }, select: { id: true, licensePlate: true, type: true, brand: true, color: true, status: true } });
+    const vehicle = await prisma.vehicle.findUnique({
+      where: { normalizedPlate: normalizePlate(licensePlate) },
+      select: { id: true, licensePlate: true, type: true, brand: true, color: true, status: true },
+    });
     if (!vehicle) throw new AppError(404, 'VEHICLE_NOT_REGISTERED', 'Chưa có xe này trong hệ thống. Báo quản lý để xác minh phương tiện trước khi lập biên bản.');
-    return vehicle;
+
+    const priority: Record<string, number> = { ACTIVE: 0, LOCKED: 1, PENDING: 2, EXPIRED: 3 };
+    const [tickets, openSession] = await Promise.all([
+      prisma.parkingTicket.findMany({
+        where: { vehicleId: vehicle.id, status: { in: ['ACTIVE', 'LOCKED', 'PENDING', 'EXPIRED'] } },
+        orderBy: { endDate: 'desc' },
+        select: {
+          id: true,
+          ticketCode: true,
+          status: true,
+          startDate: true,
+          endDate: true,
+          areaId: true,
+          area: { select: { id: true, code: true, name: true } },
+        },
+      }),
+      prisma.parkingSession.findFirst({
+        where: { vehicleId: vehicle.id, ...openSessionWhere },
+        orderBy: { checkInAt: 'desc' },
+        select: {
+          id: true,
+          status: true,
+          checkInAt: true,
+          checkInGate: true,
+          areaId: true,
+          area: { select: { id: true, code: true, name: true } },
+        },
+      }),
+    ]);
+
+    tickets.sort((a, b) => (priority[a.status] ?? 99) - (priority[b.status] ?? 99));
+    return {
+      ...vehicle,
+      activeTicket: tickets[0] ?? null,
+      openSession,
+    };
   },
   async verify(qrToken: string, vehicleId?: number, areaId?: number, mode: 'IN' | 'OUT' = 'IN', licensePlate?: string) {
     return prisma.$transaction(async tx => {
