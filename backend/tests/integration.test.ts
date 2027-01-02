@@ -334,4 +334,19 @@ describe('Business exception audit',()=>{
     const countAfterAll=await request(app).get('/api/v1/notifications/unread-count').set(auth(token));
     expect(countAfterAll.body.data.unreadCount).toBe(0);
   });
+  it('RESIDENT: quản lý cập nhật đồng thời họ tên, SĐT và gán/gỡ căn hộ (apartmentId + user update)',async()=>{
+    const stamp=Date.now();
+    const apt=await request(app).post('/api/v1/apartments').set(auth(manager)).send({building:'Z',floor:8,apartmentNumber:`8${String(stamp).slice(-3)}`,ownerName:'Chủ hộ Z',status:'ACTIVE'});
+    expect(apt.status).toBe(201);
+    const reg=await request(app).post('/api/v1/auth/register').send({email:`link.apt.${stamp}@parking.local`,password:'Parking@123',fullName:'Cư dân mới liên kết'});
+    expect(reg.status).toBe(201);
+    const residentId=reg.body.data.resident.id;
+    const linked=await request(app).patch(`/api/v1/residents/${residentId}`).set(auth(manager)).send({fullName:'Cư dân đã liên kết',phone:`0981${String(stamp).slice(-6)}`,apartmentId:apt.body.data.id,identityNumber:null,address:'',status:'ACTIVE'});
+    expect(linked.status).toBe(200);
+    expect(linked.body.data.apartmentId).toBe(apt.body.data.id);
+    expect(linked.body.data.user.fullName).toBe('Cư dân đã liên kết');
+    const unlinked=await request(app).patch(`/api/v1/residents/${residentId}`).set(auth(manager)).send({fullName:'Cư dân gỡ liên kết',apartmentId:null});
+    expect(unlinked.status).toBe(200);
+    expect(unlinked.body.data.apartmentId).toBeNull();
+  });
 });

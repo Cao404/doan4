@@ -30,9 +30,11 @@ export const managementService={
     if(input.apartmentId){const apartment=await prisma.apartment.findUnique({where:{id:input.apartmentId}});if(!apartment||apartment.status!=='ACTIVE')throw new AppError(409,'APARTMENT_INACTIVE','Căn hộ không hoạt động');}
     if(input.phone){const dup=await prisma.user.findUnique({where:{phone:input.phone}});if(dup&&dup.id!==resident.userId)throw new AppError(409,'PHONE_EXISTS','Số điện thoại đã tồn tại');}
     if(input.identityNumber){const dup=await prisma.resident.findUnique({where:{identityNumber:input.identityNumber}});if(dup&&dup.id!==id)throw new AppError(409,'IDENTITY_EXISTS','Số CCCD/CMND đã tồn tại');}
-    const {fullName,phone,...residentData}=input;
+    const {fullName,phone,apartmentId,...residentData}=input;
+    const apartmentUpdate=apartmentId===undefined?{}:apartmentId===null?{apartment:{disconnect:true}}:{apartment:{connect:{id:apartmentId}}};
+    const userUpdate=fullName!==undefined||phone!==undefined?{user:{update:{...(fullName!==undefined&&{fullName}),...(phone!==undefined&&{phone})}}}:{};
     return prisma.$transaction(async tx=>{
-      const updated=await tx.resident.update({where:{id},data:{...residentData,user:{update:{...(fullName!==undefined&&{fullName}),...(phone!==undefined&&{phone})}}},include:{user:{select:{id:true,email:true,fullName:true,phone:true,status:true}},apartment:true}});
+      const updated=await tx.resident.update({where:{id},data:{...residentData,...apartmentUpdate,...userUpdate},include:{user:{select:{id:true,email:true,fullName:true,phone:true,status:true}},apartment:true}});
       if(input.status==='INACTIVE'){
         await tx.refreshToken.updateMany({where:{userId:resident.userId,revokedAt:null},data:{revokedAt:new Date()}});
       }
