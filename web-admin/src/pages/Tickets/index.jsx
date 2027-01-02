@@ -7,7 +7,8 @@ import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import FormDialog from '../../components/common/FormDialog';
 import ConfirmModal from '../../components/common/ConfirmModal';
-import TicketPass3D from '../../components/three/TicketPass3D';
+import SummaryStrip from '../../components/common/SummaryStrip';
+import TicketQrCard from '../../components/common/TicketQrCard';
 import { useResource } from '../../hooks/useResource';
 import { cancelTicket, getTicketQr, getTickets, lockTicket, unlockTicket, regenerateQr } from '../../services/ticketApi';
 import { useToast } from '../../context/ToastContext';
@@ -44,6 +45,33 @@ export default function Tickets() {
             .includes(query.toLowerCase()),
       ),
     [items, query, status],
+  );
+
+  const summary = useMemo(
+    () => [
+      { label: 'Tổng vé tháng', value: items.length, active: status === 'ALL', onClick: () => setStatus('ALL') },
+      {
+        label: 'Đang hoạt động',
+        value: items.filter((r) => r.status === 'ACTIVE').length,
+        tone: 'success',
+        active: status === 'ACTIVE',
+        onClick: () => setStatus('ACTIVE'),
+      },
+      {
+        label: 'Đang khóa',
+        value: items.filter((r) => r.status === 'LOCKED').length,
+        tone: 'warning',
+        active: status === 'LOCKED',
+        onClick: () => setStatus('LOCKED'),
+      },
+      {
+        label: 'Hết hạn / Thu hồi',
+        value: items.filter((r) => ['EXPIRED', 'REVOKED', 'CANCELLED'].includes(r.status)).length,
+        active: status === 'EXPIRED',
+        onClick: () => setStatus('EXPIRED'),
+      },
+    ],
+    [items, status],
   );
 
   const run = async () => {
@@ -136,7 +164,7 @@ export default function Tickets() {
       render: (r) => (
         <div className="row-actions">
           {r.status === 'ACTIVE' && (
-            <button onClick={() => showQr(r)} aria-label="Xem QR" title="Xem thẻ QR 3D">
+            <button onClick={() => showQr(r)} aria-label="Xem QR" title="Xem thẻ QR">
               <QrCode />
             </button>
           )}
@@ -180,13 +208,14 @@ export default function Tickets() {
     <div className="page-stack">
       <PageHeader
         title="Vé tháng"
-        description="Vé luôn gắn với phương tiện; theo dõi hiệu lực, thẻ QR 3D, khóa xác minh tranh chấp và cấp lại mã."
+        description="Vé luôn gắn với phương tiện; theo dõi hiệu lực, mã QR xác thực, khóa xác minh tranh chấp và cấp lại mã."
         actions={
           <Button appearance="secondary" icon={<DownloadSimple />} onClick={handleExportCsv} disabled={loading || !filtered.length}>
             Xuất CSV
           </Button>
         }
       />
+      <SummaryStrip items={summary} />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm mã vé, biển số, cư dân">
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái vé">
           <option value="ALL">Tất cả trạng thái</option>
@@ -265,7 +294,7 @@ export default function Tickets() {
               QR vé {qr?.row.ticketCode}
             </DialogTitle>
             <DialogContent>
-              <TicketPass3D row={qr?.row} dataUrl={qr?.dataUrl} loading={qr?.loading} />
+              <TicketQrCard row={qr?.row} dataUrl={qr?.dataUrl} loading={qr?.loading} />
             </DialogContent>
           </DialogBody>
         </DialogSurface>

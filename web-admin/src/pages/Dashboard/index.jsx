@@ -16,14 +16,13 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/common/PageHeader';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
-import ParkingTwin3D from '../../components/three/ParkingTwin3D';
 import { getDashboard, getRevenue, getParking } from '../../services/reportApi';
 import { getApartments } from '../../services/apartmentApi';
 import { getRegistrations } from '../../services/registrationApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { useAuth } from '../../hooks/useAuth';
-import { useCountUp, usePageEntrance, useSpotlight, useTilt3D } from '../../hooks/useMotion';
+import { useCountUp, usePageEntrance } from '../../hooks/useMotion';
 
 const formatGreetingName = (fullName) => {
   const clean = fullName?.trim();
@@ -35,13 +34,10 @@ const formatGreetingName = (fullName) => {
 };
 
 function MetricTile({ label, value, icon: Icon, formatted, wide = false }) {
-  const ref = useRef(null);
   const animated = useCountUp(formatted ? 0 : value);
-  useTilt3D(ref, 5);
-  useSpotlight(ref);
 
   return (
-    <article ref={ref} className={`metric-tile ${wide ? 'wide' : ''}`}>
+    <article className={`metric-tile ${wide ? 'wide' : ''}`}>
       <span className="metric-icon">
         <Icon size={19} weight="duotone" />
       </span>
@@ -55,7 +51,6 @@ export default function Dashboard() {
   const { user } = useAuth();
   const rootRef = useRef(null);
   const [state, setState] = useState({ summary: null, revenue: [], parking: [], apartments: [], registrations: [] });
-  const [selectedAreaId, setSelectedAreaId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -71,7 +66,6 @@ export default function Dashboard() {
         getRegistrations(),
       ]);
       setState({ summary, revenue, parking, apartments, registrations });
-      if (parking?.length) setSelectedAreaId((prev) => prev ?? parking[0].id);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -103,6 +97,8 @@ export default function Dashboard() {
   const s = state.summary || {};
   const greetingName = formatGreetingName(user?.fullName);
   const totalRevenue = state.revenue.reduce((a, x) => a + Number(x._sum?.amount || 0), 0) || 0;
+  const activeAreas = state.parking.filter((a) => a.status === 'ACTIVE');
+  const totalCapacity = activeAreas.reduce((sum, a) => sum + Number(a.capacity || 0), 0);
 
   const columns = [
     { key: 'time', label: 'Ngày đăng ký', render: (r) => formatDate(r.createdAt, true) },
@@ -125,7 +121,7 @@ export default function Dashboard() {
     <div ref={rootRef} className="page-stack dashboard-page">
       <PageHeader
         title="Tổng quan vận hành"
-        description="Theo dõi sức chứa hầm xe 3D, hồ sơ chờ duyệt và trạng thái ra vào trong ngày."
+        description="Theo dõi sức chứa các bãi xe, hồ sơ chờ duyệt, doanh thu xác nhận và trạng thái ra vào trong ngày."
         actions={
           <Button appearance="secondary" onClick={load}>
             Làm mới
@@ -144,22 +140,21 @@ export default function Dashboard() {
       )}
 
       <section className="bezel-shell" data-reveal>
-        <div className="bezel-core dashboard-command">
-          <div className="dashboard-welcome">
+        <div className="bezel-core dashboard-banner">
+          <div className="dashboard-banner-copy">
             <span className="eyebrow live-eyebrow">
               <i className="live-dot" aria-hidden="true" />
-              TRUNG TÂM ĐIỀU HÀNH 3D
+              BẢNG ĐIỀU HÀNH BÃI XE CHUNG CƯ
             </span>
-            <h2>
-              Chào {greetingName},
-              <br />
-              mọi thông số đã sẵn sàng.
-            </h2>
+            <h2>Xin chào {greetingName}</h2>
             <p>
               {pending.length
                 ? `Hiện có ${pending.length} hồ sơ đăng ký đang chờ xác minh sức chứa và phê duyệt.`
-                : 'Không có đăng ký tồn đọng. Bãi xe đang vận hành ổn định.'}
+                : 'Không có hồ sơ đăng ký tồn đọng. Các bãi xe đang vận hành ổn định.'}{' '}
+              Đang quản lý {activeAreas.length} khu vực hoạt động với tổng sức chứa {totalCapacity} chỗ.
             </p>
+          </div>
+          <div className="dashboard-banner-actions">
             <div className="hero-actions">
               <Link className="cta-pill" to="/registrations">
                 <span>Xử lý đăng ký</span>
@@ -171,7 +166,7 @@ export default function Dashboard() {
                 Xem lượt ra vào
               </Link>
             </div>
-            <div className="quick-dock">
+            <div className="quick-dock is-compact">
               <Link to="/registrations">
                 <Plus size={15} />
                 Duyệt đăng ký
@@ -185,15 +180,6 @@ export default function Dashboard() {
                 Biên bản vi phạm
               </Link>
             </div>
-          </div>
-
-          <div className="dashboard-twin-wrap">
-            <ParkingTwin3D
-              areas={state.parking}
-              selectedId={selectedAreaId}
-              onSelectArea={setSelectedAreaId}
-              compact
-            />
           </div>
         </div>
       </section>
@@ -228,7 +214,9 @@ export default function Dashboard() {
                     <div key={item.method} className="revenue-item">
                       <div className="revenue-row-head">
                         <span>{item.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}</span>
-                        <small>{item._count} giao dịch · {pct}%</small>
+                        <small>
+                          {item._count} giao dịch · {pct}%
+                        </small>
                         <strong>{formatCurrency(amount)}</strong>
                       </div>
                       <div className="revenue-track">
@@ -278,27 +266,27 @@ export default function Dashboard() {
             <div className="area-list">
               {state.parking.map((a) => {
                 const used = a._count?.sessions || 0;
-                const active = a.id === selectedAreaId;
+                const pct = a.capacity ? Math.min(100, Math.round((used / a.capacity) * 100)) : 0;
                 return (
-                  <button
-                    type="button"
-                    key={a.id}
-                    className={`area-list-row ${active ? 'is-selected' : ''}`}
-                    onClick={() => setSelectedAreaId(a.id)}
-                  >
-                    <span>
-                      {a.name}
-                      {a.status !== 'ACTIVE' ? ' (Đóng)' : ''}
-                    </span>
-                    <b>
-                      {used}/{a.capacity}
-                    </b>
-                  </button>
+                  <div key={a.id} className="area-list-row is-static">
+                    <div className="area-list-meta">
+                      <span>
+                        {a.name}
+                        {a.status !== 'ACTIVE' ? ' (Đóng)' : ''}
+                      </span>
+                      <b>
+                        {used}/{a.capacity} ({pct}%)
+                      </b>
+                    </div>
+                    <div className="area-mini-bar">
+                      <i style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
                 );
               })}
             </div>
             <Link to="/parking-areas">
-              Xem các bãi xe <ArrowRight size={14} />
+              Quản lý các bãi xe <ArrowRight size={14} />
             </Link>
           </article>
         </div>

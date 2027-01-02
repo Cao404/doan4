@@ -1,11 +1,9 @@
-import { lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ResourcePage from '../../components/common/ResourcePage';
 import StatusBadge from '../../components/common/StatusBadge';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import * as api from '../../services/residentApi';
 import { getApartments } from '../../services/apartmentApi';
-
-const ResidentIdentity3D = lazy(() => import('../../components/three/ResidentIdentity3D'));
 
 const empty = {
   email: '',
@@ -107,12 +105,21 @@ export default function Residents() {
         }
         return payload;
       }}
-      selectable
-      renderHero={({ filtered, selected }) => (
-        <Scene3DLoader label="Đang tải thẻ định danh cư dân 3D...">
-          <ResidentIdentity3D residents={filtered} selectedResident={selected} />
-        </Scene3DLoader>
-      )}
+      renderHero={({ items }) => {
+        const active = items.filter((x) => x.status === 'ACTIVE').length;
+        const linked = items.filter((x) => Boolean(x.apartmentId)).length;
+        const unlinked = items.length - linked;
+        return (
+          <SummaryStrip
+            items={[
+              { label: 'Tổng cư dân', value: items.length },
+              { label: 'Đang hoạt động', value: active, tone: 'success' },
+              { label: 'Đã gán căn hộ', value: linked, tone: 'accent' },
+              { label: 'Chưa gán căn hộ', value: unlinked, tone: unlinked > 0 ? 'warning' : 'neutral' },
+            ]}
+          />
+        );
+      }}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -17,7 +17,7 @@ import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import ConfirmModal from '../../components/common/ConfirmModal';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import { useResource } from '../../hooks/useResource';
 import {
   getRegistrations,
@@ -31,14 +31,11 @@ import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
 import { formatCurrency } from '../../utils/formatCurrency';
 
-const RegistrationFlow3D = lazy(() => import('../../components/three/RegistrationFlow3D'));
-
 export default function Registrations() {
   const { items, loading, error, refresh } = useResource(getRegistrations);
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('ALL');
-  const [focusedId, setFocusedId] = useState(null);
   const [action, setAction] = useState(null);
   const [reason, setReason] = useState('');
   const [method, setMethod] = useState('CASH');
@@ -57,17 +54,30 @@ export default function Registrations() {
     [items, query, status],
   );
 
-  useEffect(() => {
-    if (!filtered.length) {
-      setFocusedId(null);
-      return;
-    }
-    setFocusedId((prev) => (filtered.some((r) => r.id === prev) ? prev : filtered[0].id));
-  }, [filtered]);
-
-  const focusedReg = useMemo(
-    () => filtered.find((r) => r.id === focusedId) || filtered[0] || null,
-    [filtered, focusedId],
+  const summary = useMemo(
+    () => [
+      { label: 'Tất cả hồ sơ', value: items.length, active: status === 'ALL', onClick: () => setStatus('ALL') },
+      {
+        label: 'Chờ duyệt',
+        value: items.filter((r) => r.status === 'PENDING').length,
+        tone: 'warning',
+        active: status === 'PENDING',
+        onClick: () => setStatus('PENDING'),
+      },
+      {
+        label: 'Đã duyệt',
+        value: items.filter((r) => r.status === 'APPROVED').length,
+        tone: 'success',
+        active: status === 'APPROVED',
+        onClick: () => setStatus('APPROVED'),
+      },
+      {
+        label: 'Đã cấp vé',
+        value: items.filter((r) => Boolean(r.ticket)).length,
+        tone: 'accent',
+      },
+    ],
+    [items, status],
   );
 
   const open = (kind, row) => {
@@ -209,9 +219,7 @@ export default function Registrations() {
         title="Đăng ký gửi xe"
         description="Duyệt giữ chỗ, xác nhận tiền thực nhận và phát hành vé. Hồ sơ chờ tiền hết hạn sau 30 ngày kể từ lúc tạo."
       />
-      <Scene3DLoader label="Đang tải dây chuyền đăng ký vé tháng 3D...">
-        <RegistrationFlow3D registrations={filtered} selectedRegistration={focusedReg} />
-      </Scene3DLoader>
+      <SummaryStrip items={summary} />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm cư dân, biển số, gói gửi">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="ALL">Tất cả hồ sơ</option>
@@ -228,13 +236,7 @@ export default function Registrations() {
             <h2>Hồ sơ đăng ký</h2>
             <span>{filtered.length} hồ sơ</span>
           </header>
-          <DataTable
-            columns={columns}
-            data={filtered}
-            loading={loading}
-            onRowClick={(row) => setFocusedId(row.id)}
-            selectedKey={focusedReg?.id ?? null}
-          />
+          <DataTable columns={columns} data={filtered} loading={loading} />
         </div>
       </section>
 

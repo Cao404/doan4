@@ -1,18 +1,16 @@
-import { lazy, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { Check, MegaphoneSimple } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import FormDialog from '../../components/common/FormDialog';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import { useResource } from '../../hooks/useResource';
 import { broadcastNotification, getNotifications, markAllRead, markRead } from '../../services/notificationApi';
 import { getAreas } from '../../services/parkingApi';
 import { getResidents } from '../../services/residentApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
-
-const NotificationBroadcast3D = lazy(() => import('../../components/three/NotificationBroadcast3D'));
 
 const AUDIENCE_OPTIONS = [
   { value: 'ALL_RESIDENTS', label: 'Tất cả cư dân đang hoạt động' },
@@ -35,9 +33,6 @@ export default function Notifications() {
   const [areas, setAreas] = useState([]);
   const [residents, setResidents] = useState([]);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
-  const [previewAudience, setPreviewAudience] = useState('ALL_RESIDENTS');
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [pulseSeq, setPulseSeq] = useState(0);
   const [values, setValues] = useState({ audience: 'ALL_RESIDENTS', areaId: '', residentId: '', type: 'SYSTEM', title: '', message: '' });
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,6 +48,16 @@ export default function Notifications() {
     () => items.filter((x) => `${x.title} ${x.message}`.toLowerCase().includes(query.toLowerCase())),
     [items, query],
   );
+
+  const summary = useMemo(() => {
+    const unread = items.filter((x) => !x.readAt).length;
+    return [
+      { label: 'Tổng thông báo', value: items.length },
+      { label: 'Chưa đọc', value: unread, tone: unread > 0 ? 'accent' : 'neutral' },
+      { label: 'Cư dân hoạt động', value: residents.filter((r) => r.status === 'ACTIVE').length, tone: 'success' },
+      { label: 'Nhóm phát hành', value: '5 nhóm' },
+    ];
+  }, [items, residents]);
 
   const broadcastFields = useMemo(() => {
     const base = [
@@ -98,10 +103,9 @@ export default function Notifications() {
     }
   };
 
-  const openBroadcast = (initialAudience = 'ALL_RESIDENTS') => {
-    const nextAud = typeof initialAudience === 'string' ? initialAudience : 'ALL_RESIDENTS';
+  const openBroadcast = () => {
     setFormError('');
-    setValues({ audience: nextAud, areaId: '', residentId: '', type: 'SYSTEM', title: '', message: '' });
+    setValues({ audience: 'ALL_RESIDENTS', areaId: '', residentId: '', type: 'SYSTEM', title: '', message: '' });
     setBroadcastOpen(true);
   };
 
@@ -120,8 +124,6 @@ export default function Notifications() {
       };
       const res = await broadcastNotification(payload);
       toast.success(`Đã phát thông báo thành công tới ${res.sentCount} người nhận.`);
-      setPreviewAudience(values.audience);
-      setPulseSeq((v) => v + 1);
       setBroadcastOpen(false);
     } catch (err) {
       setFormError(err.message);
@@ -138,7 +140,7 @@ export default function Notifications() {
         description="Theo dõi thông báo quản trị và phát thông báo vận hành trực tiếp tới cư dân hoặc đội bảo vệ."
         actions={
           <div className="toolbar-actions">
-            <Button appearance="primary" icon={<MegaphoneSimple />} onClick={() => openBroadcast(previewAudience)}>
+            <Button appearance="primary" icon={<MegaphoneSimple />} onClick={openBroadcast}>
               Phát thông báo
             </Button>
             <Button appearance="secondary" icon={<Check />} onClick={() => read()}>
@@ -147,19 +149,8 @@ export default function Notifications() {
           </div>
         }
       />
+      <SummaryStrip items={summary} />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm nội dung thông báo" />
-      <Scene3DLoader label="Đang tải trạm phát thông báo BQL 3D...">
-        <NotificationBroadcast3D
-          notifications={filtered}
-          areas={areas}
-          residents={residents}
-          audience={previewAudience}
-          onChangeAudience={setPreviewAudience}
-          onOpenCompose={(aud) => openBroadcast(aud)}
-          selectedItem={selectedItem}
-          pulseSeq={pulseSeq}
-        />
-      </Scene3DLoader>
       {error && <div className="error-banner">{error}</div>}
       <section className="bezel-shell">
         <div className="bezel-core notification-list">
@@ -169,9 +160,8 @@ export default function Notifications() {
             filtered.map((item) => (
               <article
                 key={item.id}
-                className={`notification-item ${item.readAt ? 'read' : ''} ${selectedItem?.id === item.id ? 'is-selected' : ''}`}
+                className={`notification-item ${item.readAt ? 'read' : ''}`}
                 onClick={() => {
-                  setSelectedItem(item);
                   if (!item.readAt) read(item.id);
                 }}
               >

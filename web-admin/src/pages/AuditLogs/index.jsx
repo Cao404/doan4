@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -13,14 +13,12 @@ import PageHeader from '../../components/common/PageHeader';
 import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import { useResource } from '../../hooks/useResource';
 import { getAuditLogs } from '../../services/auditApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
 import { exportCsv, getCsvDateSuffix } from '../../utils/exportCsv';
-
-const AuditLedger3D = lazy(() => import('../../components/three/AuditLedger3D'));
 
 const ENTITIES = [
   'ALL',
@@ -90,7 +88,6 @@ export default function AuditLogs() {
   const { items, loading, error, refresh } = useResource(loader);
   const toast = useToast();
   const [query, setQuery] = useState('');
-  const [focusedId, setFocusedId] = useState(null);
   const [detailLog, setDetailLog] = useState(null);
 
   const actionOptions = useMemo(() => {
@@ -109,17 +106,14 @@ export default function AuditLogs() {
     [items, query],
   );
 
-  useEffect(() => {
-    if (!filtered.length) {
-      setFocusedId(null);
-      return;
-    }
-    setFocusedId((prev) => (filtered.some((r) => r.id === prev) ? prev : filtered[0].id));
-  }, [filtered]);
-
-  const focusedLog = useMemo(
-    () => filtered.find((r) => r.id === focusedId) || filtered[0] || null,
-    [filtered, focusedId],
+  const summary = useMemo(
+    () => [
+      { label: 'Bản ghi đang hiển thị', value: filtered.length, tone: 'accent' },
+      { label: 'Nhóm đối tượng', value: new Set(filtered.map((r) => r.entity)).size },
+      { label: 'Loại hành động', value: new Set(filtered.map((r) => r.action)).size },
+      { label: 'Có dữ liệu metadata', value: filtered.filter((r) => r.metadata !== null && r.metadata !== undefined).length, tone: 'success' },
+    ],
+    [filtered],
   );
 
   const handleApplyFilters = (e) => {
@@ -182,7 +176,6 @@ export default function AuditLogs() {
           icon={<Eye />}
           onClick={(e) => {
             e.stopPropagation();
-            setFocusedId(r.id);
             setDetailLog(r);
           }}
         >
@@ -243,9 +236,7 @@ export default function AuditLogs() {
           </>
         }
       />
-      <Scene3DLoader label="Đang tải chuỗi khối kiểm toán 3D...">
-        <AuditLedger3D logs={filtered} selectedLog={focusedLog} onSelectLog={(row) => setFocusedId(row.id)} />
-      </Scene3DLoader>
+      <SummaryStrip items={summary} />
       <section className="bezel-shell">
         <form className="bezel-core report-filter-bar" onSubmit={handleApplyFilters}>
           <div className="report-filter-fields audit-filter-fields">
@@ -327,8 +318,7 @@ export default function AuditLogs() {
             data={filtered}
             loading={loading}
             pageSize={15}
-            onRowClick={(row) => setFocusedId(row.id)}
-            selectedKey={focusedLog?.id ?? null}
+            onRowClick={(row) => setDetailLog(row)}
             emptyTitle="Chưa có nhật ký kiểm toán"
             emptyDescription="Các thao tác duyệt, thu tiền, hoàn tiền, xác minh xe ra và phân quyền sẽ được ghi tại đây."
           />

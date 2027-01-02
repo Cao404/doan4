@@ -1,17 +1,16 @@
 import { useRef, useState } from 'react';
 import { Button, Field, Input } from '@fluentui/react-components';
-import { ArrowRight, Cube, Eye, EyeSlash, Fingerprint } from '@phosphor-icons/react';
+import { ArrowRight, CheckCircle, Eye, EyeSlash, Fingerprint, ShieldCheck } from '@phosphor-icons/react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { usePageEntrance } from '../../hooks/useMotion';
-import LoginGateScene3D from '../../components/three/LoginGateScene3D';
+import loginHero from '../../assets/visuals/login-parking-hero.webp';
 
 export default function Login() {
   const { isAuthenticated, loading, signIn } = useAuth();
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
-  const [gateOpen, setGateOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const rootRef = useRef(null);
@@ -23,32 +22,26 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    setGateOpen(true);
     try {
       await signIn(form);
       navigate(location.state?.from || '/dashboard', { replace: true });
     } catch (err) {
-      setGateOpen(false);
       setError(err.message);
     }
   };
 
   return (
     <main ref={rootRef} className="login-page">
-      <section
-        className="login-visual"
-        onMouseEnter={() => setGateOpen(true)}
-        onMouseLeave={() => setGateOpen(Boolean(form.email && form.password))}
-      >
-        <LoginGateScene3D gateOpen={gateOpen || Boolean(form.email && form.password)} />
+      <section className="login-visual">
+        <img className="login-hero-bg" src={loginHero} alt="" aria-hidden="true" />
         <div className="login-visual-overlay" />
         <header data-reveal>
           <strong>
             PARK<span>/OPS</span>
           </strong>
           <span className="login-live-chip">
-            <Cube size={14} weight="duotone" />
-            Tổ hợp chung cư · Hầm B1 3D
+            <ShieldCheck size={14} weight="duotone" />
+            Quản lý gửi xe tháng chung cư
           </span>
         </header>
         <div className="login-statement" data-reveal>
@@ -57,24 +50,36 @@ export default function Login() {
             <br />
             <em>Gọn từng lượt.</em>
           </h1>
-          <p>Trung tâm điều hành vé tháng, sức chứa tầng hầm và kiểm soát QR thời gian thực.</p>
+          <p>
+            Hệ thống quản lý tập trung hồ sơ cư dân, sức chứa bãi xe theo kỳ, thanh toán vé tháng và kiểm soát mã QR tại cổng.
+          </p>
+          <ul className="login-highlights">
+            <li>
+              <CheckCircle size={16} weight="fill" />
+              <span>Kiểm soát công suất đỉnh &amp; giữ chỗ 30 ngày không vượt sức chứa</span>
+            </li>
+            <li>
+              <CheckCircle size={16} weight="fill" />
+              <span>Đối soát thanh toán, hoàn tiền &amp; xuất báo cáo CSV tức thì</span>
+            </li>
+            <li>
+              <CheckCircle size={16} weight="fill" />
+              <span>Liên thông trực tiếp với ứng dụng di động Cư dân và Bảo vệ</span>
+            </li>
+          </ul>
         </div>
         <footer data-reveal>
           <Fingerprint size={26} weight="duotone" />
           <span>
             <strong>Phân quyền &amp; kiểm toán tại máy chủ</strong>
-            <small>Xác thực JWT xoay vòng, đối chiếu sức chứa đỉnh và lưu vết toàn bộ thao tác</small>
+            <small>Xác thực JWT xoay vòng, khóa giao dịch chống trùng lặp và lưu vết toàn bộ thao tác</small>
           </span>
         </footer>
       </section>
 
       <section className="login-form-wrap">
         <div className="bezel-shell login-bezel" data-reveal>
-          <form
-            className="bezel-core login-form"
-            onSubmit={submit}
-            onFocus={() => setGateOpen(true)}
-          >
+          <form className="bezel-core login-form" onSubmit={submit}>
             <div className="login-logo">
               PARK<span>/OPS</span>
               <small>APARTMENT PARKING OPERATIONS</small>

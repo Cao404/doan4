@@ -1,10 +1,7 @@
-import { lazy } from 'react';
 import ResourcePage from '../../components/common/ResourcePage';
 import StatusBadge from '../../components/common/StatusBadge';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import * as api from '../../services/apartmentApi';
-
-const ApartmentTower3D = lazy(() => import('../../components/three/ApartmentTower3D'));
 
 const fields = [
   { key: 'building', label: 'Tòa nhà', required: true },
@@ -44,12 +41,21 @@ export default function Apartments() {
       emptyForm={{ building: 'A', floor: '1', apartmentNumber: '', ownerName: '', status: 'ACTIVE' }}
       searchText={(r) => `${r.building}-${r.apartmentNumber} ${r.building}${r.apartmentNumber} ${r.building} ${r.apartmentNumber} ${r.ownerName}`}
       serialize={(v) => ({ ...v, floor: Number(v.floor) })}
-      selectable
-      renderHero={({ filtered, selected, setSelected }) => (
-        <Scene3DLoader label="Đang tải mô hình tháp căn hộ 3D...">
-          <ApartmentTower3D apartments={filtered} selectedApartment={selected} onSelectApartment={setSelected} />
-        </Scene3DLoader>
-      )}
+      renderHero={({ items }) => {
+        const buildings = new Set(items.map((x) => x.building)).size;
+        const active = items.filter((x) => x.status === 'ACTIVE').length;
+        const totalResidents = items.reduce((sum, x) => sum + (x._count?.residents ?? 0), 0);
+        return (
+          <SummaryStrip
+            items={[
+              { label: 'Tổng căn hộ', value: items.length },
+              { label: 'Đang sử dụng', value: active, tone: 'success' },
+              { label: 'Số tòa nhà', value: buildings, tone: 'accent' },
+              { label: 'Tổng cư dân liên kết', value: totalResidents },
+            ]}
+          />
+        );
+      }}
     />
   );
 }

@@ -6,7 +6,7 @@ import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import FormDialog from '../../components/common/FormDialog';
-import GateFlow3D from '../../components/three/GateFlow3D';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import { useResource } from '../../hooks/useResource';
 import { getSessions, manualCheckout, correctSession } from '../../services/sessionApi';
 import { useToast } from '../../context/ToastContext';
@@ -34,6 +34,34 @@ export default function ParkingSessions() {
             .includes(query.toLowerCase()),
       ),
     [items, query, status],
+  );
+
+  const summary = useMemo(
+    () => [
+      { label: 'Tổng lượt ghi nhận', value: items.length, active: status === 'ALL', onClick: () => setStatus('ALL') },
+      {
+        label: 'Đang trong bãi',
+        value: items.filter((r) => r.status === 'PARKING').length,
+        tone: 'accent',
+        active: status === 'PARKING',
+        onClick: () => setStatus('PARKING'),
+      },
+      {
+        label: 'Đã ra hợp lệ',
+        value: items.filter((r) => r.status === 'COMPLETED').length,
+        tone: 'success',
+        active: status === 'COMPLETED',
+        onClick: () => setStatus('COMPLETED'),
+      },
+      {
+        label: 'Ra qua xác minh',
+        value: items.filter((r) => r.status === 'ABNORMAL').length,
+        tone: 'warning',
+        active: status === 'ABNORMAL',
+        onClick: () => setStatus('ABNORMAL'),
+      },
+    ],
+    [items, status],
   );
 
   const saveManual = async (event) => {
@@ -205,7 +233,7 @@ export default function ParkingSessions() {
           </Button>
         }
       />
-      <GateFlow3D sessions={items} />
+      <SummaryStrip items={summary} />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm biển số, mã vé, khu vực">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="ALL">Tất cả trạng thái</option>

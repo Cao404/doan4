@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -16,15 +16,13 @@ import Toolbar from '../../components/common/Toolbar';
 import DataTable from '../../components/common/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import FormDialog from '../../components/common/FormDialog';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import { useResource } from '../../hooks/useResource';
 import { createViolation, getViolations, resolveViolation, updateViolation } from '../../services/violationApi';
 import { getVehicles } from '../../services/vehicleApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/formatDate';
 import { formatCurrency } from '../../utils/formatCurrency';
-
-const ViolationIncident3D = lazy(() => import('../../components/three/ViolationIncident3D'));
 
 const LABEL = {
   INVALID_QR: 'QR không hợp lệ',
@@ -42,7 +40,6 @@ export default function Violations() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('ALL');
   const [selected, setSelected] = useState(null);
-  const [focusedId, setFocusedId] = useState(null);
   const [resolution, setResolution] = useState('');
   const [dialog, setDialog] = useState(null);
   const [values, setValues] = useState({});
@@ -64,18 +61,29 @@ export default function Violations() {
     [items, query, status],
   );
 
-  useEffect(() => {
-    if (!filtered.length) {
-      setFocusedId(null);
-      return;
-    }
-    setFocusedId((prev) => (filtered.some((r) => r.id === prev) ? prev : filtered[0].id));
-  }, [filtered]);
-
-  const focusedVio = useMemo(
-    () => filtered.find((r) => r.id === focusedId) || filtered[0] || null,
-    [filtered, focusedId],
-  );
+  const summary = useMemo(() => {
+    const openCount = items.filter((r) => r.status === 'OPEN').length;
+    const resolvedCount = items.filter((r) => r.status === 'RESOLVED').length;
+    const totalFine = items.reduce((sum, r) => sum + Number(r.fineAmount || 0), 0);
+    return [
+      { label: 'Tổng biên bản', value: items.length, active: status === 'ALL', onClick: () => setStatus('ALL') },
+      {
+        label: 'Chưa xử lý',
+        value: openCount,
+        tone: openCount > 0 ? 'danger' : 'neutral',
+        active: status === 'OPEN',
+        onClick: () => setStatus('OPEN'),
+      },
+      {
+        label: 'Đã xử lý',
+        value: resolvedCount,
+        tone: 'success',
+        active: status === 'RESOLVED',
+        onClick: () => setStatus('RESOLVED'),
+      },
+      { label: 'Tổng mức phạt', value: formatCurrency(totalFine), tone: 'warning' },
+    ];
+  }, [items, status]);
 
   const openCreate = () => {
     setDialog({ kind: 'create', requestId: `admin-vio-${Date.now()}-${Math.random().toString(36).slice(2)}` });
@@ -195,9 +203,7 @@ export default function Violations() {
           </Button>
         }
       />
-      <Scene3DLoader label="Đang tải hiện trường sự cố cổng hầm 3D...">
-        <ViolationIncident3D violations={filtered} selectedViolation={focusedVio} />
-      </Scene3DLoader>
+      <SummaryStrip items={summary} />
       <Toolbar query={query} onQuery={setQuery} placeholder="Tìm biển số, nội dung, nhân viên">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="ALL">Tất cả</option>
@@ -212,13 +218,7 @@ export default function Violations() {
             <h2>Danh sách biên bản</h2>
             <span>{filtered.length} biên bản</span>
           </header>
-          <DataTable
-            columns={columns}
-            data={filtered}
-            loading={loading}
-            onRowClick={(row) => setFocusedId(row.id)}
-            selectedKey={focusedVio?.id ?? null}
-          />
+          <DataTable columns={columns} data={filtered} loading={loading} />
         </div>
       </section>
 

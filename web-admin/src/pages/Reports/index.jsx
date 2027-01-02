@@ -1,13 +1,11 @@
-import { lazy, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { ChartBar, CarProfile as Parking, DownloadSimple, Funnel, Warning } from '@phosphor-icons/react';
 import PageHeader from '../../components/common/PageHeader';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import { getDashboard, getParking, getRevenue, getViolationReport } from '../../services/reportApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { exportCsv as downloadCsv, getCsvDateSuffix } from '../../utils/exportCsv';
-
-const ReportAnalytics3D = lazy(() => import('../../components/three/ReportAnalytics3D'));
 
 const TYPE_LABEL = {
   INVALID_QR: 'QR không hợp lệ',
@@ -78,6 +76,7 @@ export default function Reports() {
 
   const totalRevenue = data.revenue.reduce((sum, x) => sum + Number(x._sum.amount || 0), 0);
   const totalTxCount = data.revenue.reduce((sum, x) => sum + Number(x._count || 0), 0);
+  const totalViolations = data.violations.reduce((s, x) => s + x._count, 0);
   const maxViolation = Math.max(...data.violations.map((x) => x._count), 1);
   const activeAreas = data.parking.filter((a) => a.status === 'ACTIVE');
   const activeCapacity = activeAreas.reduce((sum, a) => sum + Number(a.capacity || 0), 0);
@@ -171,16 +170,14 @@ export default function Reports() {
 
       {error && <div className="error-banner">{error}</div>}
       {!loading && (
-        <Scene3DLoader label="Đang tải trung tâm biểu đồ khối 3D...">
-          <ReportAnalytics3D
-            revenue={data.revenue}
-            parking={data.parking}
-            violations={data.violations}
-            applied={applied}
-            totalRevenue={totalRevenue}
-            usageRate={filteredUsageRate}
-          />
-        </Scene3DLoader>
+        <SummaryStrip
+          items={[
+            { label: 'Doanh thu xác nhận', value: formatCurrency(totalRevenue), tone: 'accent', hint: `${totalTxCount} giao dịch PAID` },
+            { label: 'Công suất bãi hoạt động', value: `${filteredUsageRate}%`, tone: 'success', hint: `${activeOccupied}/${activeCapacity} chỗ` },
+            { label: 'Biên bản vi phạm', value: totalViolations, tone: totalViolations > 0 ? 'warning' : 'neutral' },
+            { label: 'Phạm vi kỳ lọc', value: applied.from || applied.to ? `${applied.from || '...'} → ${applied.to || '...'}` : 'Toàn kỳ' },
+          ]}
+        />
       )}
       {loading ? (
         <div className="report-skeleton">
@@ -262,7 +259,7 @@ export default function Reports() {
                 <Warning weight="duotone" />
                 <div>
                   <h2>Vi phạm theo loại</h2>
-                  <strong>{data.violations.reduce((s, x) => s + x._count, 0)} biên bản</strong>
+                  <strong>{totalViolations} biên bản</strong>
                 </div>
               </header>
               {data.violations.length ? (

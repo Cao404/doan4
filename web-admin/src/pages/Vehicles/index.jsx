@@ -1,11 +1,9 @@
-import { lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ResourcePage from '../../components/common/ResourcePage';
 import StatusBadge from '../../components/common/StatusBadge';
-import Scene3DLoader from '../../components/three/Scene3DLoader';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import * as api from '../../services/vehicleApi';
 import { getResidents } from '../../services/residentApi';
-
-const VehicleShowcase3D = lazy(() => import('../../components/three/VehicleShowcase3D'));
 
 const TYPES = [
   { value: 'MOTORBIKE', label: 'Xe máy' },
@@ -90,7 +88,6 @@ export default function Vehicles() {
         else delete p.residentId;
         return p;
       }}
-      selectable
       filterFn={(r) => typeFilter === 'ALL' || r.type === typeFilter}
       toolbarExtra={
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Lọc loại phương tiện">
@@ -102,10 +99,30 @@ export default function Vehicles() {
           ))}
         </select>
       }
-      renderHero={({ filtered, selected, setSelected }) => (
-        <Scene3DLoader label="Đang tải Showroom phương tiện 3D...">
-          <VehicleShowcase3D vehicles={filtered} selectedVehicle={selected} onSelectVehicle={setSelected} />
-        </Scene3DLoader>
+      renderHero={({ items }) => (
+        <SummaryStrip
+          items={[
+            { label: 'Tất cả phương tiện', value: items.length, active: typeFilter === 'ALL', onClick: () => setTypeFilter('ALL') },
+            {
+              label: 'Xe máy',
+              value: items.filter((x) => x.type === 'MOTORBIKE').length,
+              tone: 'accent',
+              active: typeFilter === 'MOTORBIKE',
+              onClick: () => setTypeFilter('MOTORBIKE'),
+            },
+            {
+              label: 'Ô tô',
+              value: items.filter((x) => x.type === 'CAR').length,
+              tone: 'success',
+              active: typeFilter === 'CAR',
+              onClick: () => setTypeFilter('CAR'),
+            },
+            {
+              label: 'Xe điện / Xe đạp',
+              value: items.filter((x) => x.type === 'ELECTRIC_BIKE' || x.type === 'BICYCLE').length,
+            },
+          ]}
+        />
       )}
     />
   );

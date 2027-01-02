@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import ResourcePage from '../../components/common/ResourcePage';
 import StatusBadge from '../../components/common/StatusBadge';
-import ParkingTwin3D from '../../components/three/ParkingTwin3D';
+import SummaryStrip from '../../components/common/SummaryStrip';
 import * as api from '../../services/parkingApi';
 
 const fields = [
@@ -30,13 +30,11 @@ const columns = [
 
 export default function ParkingAreas() {
   const [liveAreas, setLiveAreas] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
 
   const loadLive = useCallback(async () => {
     try {
       const report = await api.getParkingReport();
       setLiveAreas(report || []);
-      if (report?.length) setSelectedId((prev) => prev ?? report[0].id);
     } catch {
       void 0;
     }
@@ -45,6 +43,19 @@ export default function ParkingAreas() {
   useEffect(() => {
     loadLive();
   }, [loadLive]);
+
+  const summary = useMemo(() => {
+    const active = liveAreas.filter((a) => a.status === 'ACTIVE');
+    const totalCap = active.reduce((sum, a) => sum + Number(a.capacity || 0), 0);
+    const totalUsed = active.reduce((sum, a) => sum + Number(a._count?.sessions || 0), 0);
+    const usage = totalCap ? Math.round((totalUsed / totalCap) * 100) : 0;
+    return [
+      { label: 'Tổng khu vực', value: liveAreas.length, hint: `${active.length} khu đang hoạt động` },
+      { label: 'Tổng sức chứa', value: `${totalCap} chỗ`, tone: 'accent' },
+      { label: 'Xe đang trong bãi', value: totalUsed, tone: 'success' },
+      { label: 'Tỷ lệ lấp đầy', value: `${usage}%`, tone: usage >= 85 ? 'warning' : 'neutral' },
+    ];
+  }, [liveAreas]);
 
   const createArea = useCallback(
     async (body) => {
@@ -75,13 +86,6 @@ export default function ParkingAreas() {
 
   return (
     <div className="page-stack">
-      {liveAreas.length > 0 && (
-        <section className="bezel-shell">
-          <div className="bezel-core areas-twin-card">
-            <ParkingTwin3D areas={liveAreas} selectedId={selectedId} onSelectArea={setSelectedId} />
-          </div>
-        </section>
-      )}
       <ResourcePage
         title="Bãi xe"
         description="Quản lý khu vực, vị trí và sức chứa của bãi. Cho phép đặt sức chứa bằng 0 để tạm ngưng nhận đăng ký mới khi chưa có xe chiếm chỗ."
@@ -94,6 +98,41 @@ export default function ParkingAreas() {
         emptyForm={{ code: '', name: '', location: '', capacity: '100', status: 'ACTIVE' }}
         searchText={(r) => `${r.code} ${r.name} ${r.location}`}
         serialize={(v) => ({ ...v, capacity: Number(v.capacity) })}
+        renderHero={() =>
+          liveAreas.length > 0 ? (
+            <>
+              <SummaryStrip items={summary} />
+              <section className="area-capacity-grid">
+                {liveAreas.map((a) => {
+                  const used = a._count?.sessions || 0;
+                  const pct = a.capacity ? Math.min(100, Math.round((used / a.capacity) * 100)) : 0;
+                  return (
+                    <article key={a.id} className="bezel-shell">
+                      <div className="bezel-core area-capacity-card">
+                        <header>
+                          <div>
+                            <span className="mono">{a.code}</span>
+                            <h3>{a.name}</h3>
+                          </div>
+                          <StatusBadge status={a.status} />
+                        </header>
+                        <div className="area-capacity-bar">
+                          <i style={{ width: `${pct}%` }} className={pct >= 85 ? 'is-warn' : ''} />
+                        </div>
+                        <footer>
+                          <span>
+                            Đang gửi: <strong>{used}</strong> / {a.capacity} chỗ ({pct}%)
+                          </span>
+                          <small>Vé hoạt động: {a.activeTickets ?? 0}</small>
+                        </footer>
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            </>
+          ) : null
+        }
       />
     </div>
   );
