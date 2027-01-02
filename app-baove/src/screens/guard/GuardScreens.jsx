@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
@@ -28,6 +28,7 @@ export function GuardHomeScreen({ navigation }) {
   const { user } = useAuth();
   const focused = useIsFocused();
   const lock = useRef(false);
+  const lockTimer = useRef(null);
   const pending = useRef(null);
   const [mode, setMode] = useState('IN');
   const [gate, setGate] = useState('Cổng A');
@@ -35,6 +36,23 @@ export function GuardHomeScreen({ navigation }) {
   const [plate, setPlate] = useState('');
   const [loading, setLoading] = useState(false);
   const areas = useAsync(guardApi.areas, [], false);
+
+  useEffect(() => {
+    if (focused && !loading) {
+      if (lockTimer.current) {
+        clearTimeout(lockTimer.current);
+        lockTimer.current = null;
+      }
+      lock.current = false;
+    }
+  }, [focused, loading]);
+
+  useEffect(
+    () => () => {
+      if (lockTimer.current) clearTimeout(lockTimer.current);
+    },
+    [],
+  );
 
   const areaReady = Boolean(areaId);
   const gateReady = gate.trim().length >= 2;
@@ -95,8 +113,10 @@ export function GuardHomeScreen({ navigation }) {
       });
     } finally {
       setLoading(false);
-      setTimeout(() => {
+      if (lockTimer.current) clearTimeout(lockTimer.current);
+      lockTimer.current = setTimeout(() => {
         lock.current = false;
+        lockTimer.current = null;
       }, 1000);
     }
   };
